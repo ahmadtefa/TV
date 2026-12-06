@@ -1,14 +1,20 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../services/screen_service.dart';
-import '../theme.dart';
-import 'call_overlay.dart';
-import 'media_panes.dart';
-import 'status_bar.dart';
-import 'ticker_bar.dart';
+import 'v2/design.dart';
+import 'v2/reception_screen.dart';
+import 'v2/screen_state.dart';
 
-/// The one screen the reception sees.
+/// The one screen the reception sees, built from spec 709 v2.3.
+///
+/// Everything comes from the screen service: the saved playlist on the flash
+/// drive, the connection to the manager program, the call, and the problems
+/// that need the reception's attention. The widgets themselves live in
+/// `ui/v2/` and are covered by the golden tests.
 class ScreenPage extends StatefulWidget {
   const ScreenPage({super.key, required this.service});
 
@@ -19,6 +25,10 @@ class ScreenPage extends StatefulWidget {
 }
 
 class _ScreenPageState extends State<ScreenPage> {
+  final TextEditingController _password = TextEditingController();
+  bool _kioskOpen = false;
+  bool _kioskError = false;
+
   @override
   void initState() {
     super.initState();
@@ -28,6 +38,7 @@ class _ScreenPageState extends State<ScreenPage> {
   @override
   void dispose() {
     widget.service.removeListener(_refresh);
+    _password.dispose();
     super.dispose();
   }
 
@@ -35,133 +46,143 @@ class _ScreenPageState extends State<ScreenPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _submitKiosk() async {
+    final expected = widget.service.exitPassword;
+    if (expected.isNotEmpty && _password.text == expected) {
+      _password.clear();
+      setState(() {
+        _kioskOpen = false;
+        _kioskError = false;
+      });
+      await widget.service.leaveKiosk();
+    } else {
+      setState(() => _kioskError = true);
+    }
+  }
+
+  void _openKiosk() {
+    setState(() {
+      _kioskOpen = true;
+      _kioskError = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
     final playback = service.playback;
-    final layout = playback.manifest.effectiveLayout;
-    final showImages = layout.imageSlots > 0;
-    final showVideo = layout.videoSlots > 0;
-    final call = service.call;
+    final manifest = playback.manifest;
+    final products = <ProductCard>[
+      for (var index = 0; index < playback.images.length; index++)
+        ProductCard(
+          playback.images[index].title.isNotEmpty
+              ? playback.images[index].title
+              : playback.images[index].file,
+          ScreenView.demoProducts[index % ScreenView.demoProducts.length].tone,
+          ScreenView.demoProducts[index % ScreenView.demoProducts.length].icon,
+          imagePath: _mediaPath(service, playback.images[index].file),
+        ),
+    ];
+
+    final videos = <VideoCard>[
+      for (final item in playback.videos)
+        VideoCard(item.title.isNotEmpty ? item.title : item.file),
+    ];
+
+    final nowIndex = playback.currentVideo == null
+        ? 0
+        : playback.videos.indexWhere(
+            (item) => item.file == playback.currentVideo!.file,
+          );
+    final controller = playback.videoController;
+    final hasVideo =
+        controller != null && controller.value.isInitialized && !playback.suspended;
+
+    final (problemTitle, problemFix) = _problem(service);
+
+    final view = ScreenView(
+      storeName: 'المروه',
+      mode: switch (manifest.mode) {
+        PlayMode.images => ScreenMode.images,
+        PlayMode.video => ScreenMode.videos,
+        PlayMode.both => ScreenMode.both,
+      },
+      online: service.managerConnected,
+      products: products,
+      videos: videos,
+      nowVideo: nowIndex < 0 ? 0 : nowIndex,
+      videoProgress: playback.progress,
+      tickerEnabled:
+          manifest.ticker.enabled && manifest.ticker.text.trim().isNotEmpty,
+      tickerText: manifest.ticker.text,
+      callActive: service.call != null,
+      startup: !service.started,
+      empty: manifest.playlistId.isEmpty,
+      problemTitle: problemTitle,
+      problemFix: problemFix,
+      kioskExit: _kioskOpen,
+      kioskError: _kioskError,
+    );
 
     return Scaffold(
-      backgroundColor: KayanColors.background,
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              StatusBar(service: service),
-              Expanded(
-                child: Row(
-                  children: [
-                    if (showVideo)
-                      Expanded(
-                        flex: showImages ? 3 : 1,
-                        child: VideoPane(playback: playback, live: service.live),
-                      ),
-                    if (showImages)
-                      Expanded(
-                        flex: showVideo ? 4 : 1,
-                        child: ImagesPane(
-                          playback: playback,
-                          media: service.media,
-                          slots: layout.imageSlots,
-                        ),
-                      ),
-                    if (!showImages && !showVideo)
-                      const Expanded(
-                        child: Center(
-                          child: Text(
-                            'اختار وضع العرض من برنامج العرض',
-                            style: TextStyle(color: KayanColors.textDim, fontSize: 18),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              TickerBar(ticker: playback.manifest.ticker),
-            ],
+      backgroundColor: const Color(0xFFFFFFFF),
+      body: GestureDetector(
+        // The kiosk exit window is the only input on the screen: a long press
+        // anywhere opens it, and it needs the exit password.
+        onLongPress: _openKiosk,
+        child: ReceptionScreen(
+          view: view,
+          videoSurface: hasVideo ? VideoPlayer(controller) : null,
+          passwordField: TextField(
+            controller: _password,
+            obscureText: true,
+            autofocus: true,
+            textDirection: TextDirection.ltr,
+            style: KayanDesign.body,
+            onSubmitted: (_) => unawaited(_submitKiosk()),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              border: OutlineInputBorder(),
+            ),
           ),
-          // Until a manager or a display program is paired, the screen shows
-          // the pairing code. Everything else is set from the office programs.
-          if (!service.hasPairing)
-            Positioned(
-              top: 66,
-              right: 20,
-              child: _Banner(
-                text: 'كود الربط: ${service.pin}',
-                warning: true,
-              ),
-            ),
-          if (service.bootError.isNotEmpty)
-            Positioned(
-              bottom: 70,
-              left: 20,
-              child: _Banner(text: service.bootError),
-            ),
-          if (!service.media.usbPresent)
-            Positioned(
-              bottom: 70,
-              right: 20,
-              child: _Banner(
-                text: 'الفلاشة مش راكبة — الشاشة شغالة على الذاكرة الداخلية',
-                warning: true,
-              ),
-            ),
-          if (call != null)
-            Positioned.fill(
-              child: CallOverlay(
-                call: call,
-                onAnswered: service.answerHere,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner({required this.text, this.warning = false});
-
-  final String text;
-  final bool warning;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: warning
-            ? KayanColors.gold.withValues(alpha: 0.12)
-            : KayanColors.danger.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: warning ? KayanColors.gold.withValues(alpha: 0.5) : KayanColors.danger,
+          onKioskEnter: () => unawaited(_submitKiosk()),
+          onKioskCancel: () => setState(() {
+            _kioskOpen = false;
+            _kioskError = false;
+            _password.clear();
+          }),
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            warning ? Icons.usb_off : Icons.error_outline,
-            size: 18,
-            color: warning ? KayanColors.gold : KayanColors.danger,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 13,
-              color: warning ? KayanColors.gold : KayanColors.danger,
-            ),
-          ),
-        ],
-      ),
     );
+  }
+
+  /// The full path of a media file on the flash drive, when it is there.
+  String? _mediaPath(ScreenService service, String file) {
+    final dir = service.media.mediaDir;
+    if (dir == null) return null;
+    final path = '${dir.path}/$file';
+    return path;
+  }
+
+  /// Which of the three problem boxes the screen shows, if any. The text is
+  /// the official text from spec 709 v2.3, section 9.
+  (String, String) _problem(ScreenService service) {
+    final media = service.media;
+    if (!media.usbPresent) {
+      return (ScreenView.usbMissingTitle, ScreenView.usbMissingFix);
+    }
+    final error = playbackErrorOf(service);
+    if (error.contains('مساحة')) {
+      return (ScreenView.usbFullTitle, ScreenView.usbFullFix);
+    }
+    if (error.isNotEmpty) {
+      return (ScreenView.failedTitle, ScreenView.failedFix);
+    }
+    return ('', '');
   }
 }
 
-/// Small helper kept here so the page does not need a second file for it.
-String describeMode(PlayMode mode) => mode.labelAr;
+/// The error the screen would report, from the flash drive or the player.
+String playbackErrorOf(ScreenService service) =>
+    service.media.error.isNotEmpty ? service.media.error : service.playback.error;

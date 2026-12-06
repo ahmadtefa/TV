@@ -8,11 +8,15 @@ import 'package:flutter/widgets.dart';
 enum ScreenMode { both, images, videos }
 
 class ProductCard {
-  const ProductCard(this.name, this.tone, this.icon);
+  const ProductCard(this.name, this.tone, this.icon, {this.imagePath});
 
   final String name;
   final Color tone;
   final IconData icon;
+
+  /// The picture on the flash drive; empty in the golden tests, which draw
+  /// the tone block instead.
+  final String? imagePath;
 }
 
 class VideoCard {
@@ -23,7 +27,7 @@ class VideoCard {
 
 class ScreenView {
   const ScreenView({
-    this.storeName = 'كيان',
+    this.storeName = 'المروه',
     this.mode = ScreenMode.both,
     this.online = true,
     this.products = demoProducts,
@@ -158,13 +162,13 @@ class ScreenView {
   static const String usbFullFix =
       'طريقة التصحيح: تقليل عدد الملفات من «برنامج المدير» أو تركيب فلاشة أكبر ثم إعادة الإرسال.';
 
-  static const String startupLine = 'جارٍ التشغيل…';
+  static const String startupLine = 'جارٍ التشغيل';
 
   static const String kioskTitle = 'الخروج من وضع الكيوسك';
   static const String kioskPasswordLabel = 'كلمة المرور';
-  static const String kioskEnter = 'دخول';
+  static const String kioskEnter = 'تأكيد الخروج';
   static const String kioskCancel = 'إلغاء';
   static const String kioskErrorTitle = 'المشكلة: كلمة المرور غير صحيحة.';
   static const String kioskErrorFix =
-      'طريقة التصحيح: إدخال كلمة المرور الصحيحة ثم «دخول».';
+      'طريقة التصحيح: إدخال كلمة المرور الصحيحة ثم «تأكيد الخروج».';
 }

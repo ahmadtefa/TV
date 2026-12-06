@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 
 import 'design.dart';
@@ -17,6 +19,7 @@ class ReceptionScreen extends StatelessWidget {
     this.passwordField,
     this.onKioskEnter,
     this.onKioskCancel,
+    this.videoSurface,
   });
 
   final ScreenView view;
@@ -26,6 +29,9 @@ class ReceptionScreen extends StatelessWidget {
   final Widget? passwordField;
   final VoidCallback? onKioskEnter;
   final VoidCallback? onKioskCancel;
+
+  /// The live video surface, when the app has one playing.
+  final Widget? videoSurface;
 
   @override
   Widget build(BuildContext context) {
@@ -94,13 +100,19 @@ class ReceptionScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 24),
-            Expanded(child: _VideosPanel(view: view, compact: true)),
+            Expanded(
+              child: _VideosPanel(
+                view: view,
+                compact: true,
+                surface: videoSurface,
+              ),
+            ),
           ],
         );
       case ScreenMode.images:
         return _ImagesPanel(products: view.products, columns: 4);
       case ScreenMode.videos:
-        return _VideosPanel(view: view, compact: false);
+        return _VideosPanel(view: view, compact: false, surface: videoSurface);
     }
   }
 }
@@ -238,7 +250,16 @@ class _ProductTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: ColoredBox(color: product.tone)),
+            Expanded(
+              child: product.imagePath == null
+                  ? ColoredBox(color: product.tone)
+                  : Image.file(
+                      File(product.imagePath!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stack) =>
+                          ColoredBox(color: product.tone),
+                    ),
+            ),
             Container(
               height: 52,
               color: const Color(0xFFFFFFFF),
@@ -257,9 +278,14 @@ class _ProductTile extends StatelessWidget {
 }
 
 class _VideosPanel extends StatelessWidget {
-  const _VideosPanel({required this.view, required this.compact});
+  const _VideosPanel({
+    required this.view,
+    required this.compact,
+    this.surface,
+  });
 
   final ScreenView view;
+  final Widget? surface;
 
   /// In the "both" mode the player and the next list stack; in "videos only"
   /// the player sits on the right at 16:9 and the list on the left.
@@ -274,7 +300,8 @@ class _VideosPanel extends StatelessWidget {
       for (var i = 1; i < view.videos.length; i++) view.videos[i],
     ];
 
-    final player = _Player(title: now, progress: view.videoProgress);
+    final player =
+        _Player(title: now, progress: view.videoProgress, child: surface);
     final nextList = _NextList(items: next);
 
     return _PanelFrame(
@@ -301,10 +328,14 @@ class _VideosPanel extends StatelessWidget {
 }
 
 class _Player extends StatelessWidget {
-  const _Player({required this.title, required this.progress});
+  const _Player({required this.title, required this.progress, this.child});
 
   final String title;
   final double progress;
+
+  /// The real video surface when the app plays one; the golden tests leave it
+  /// empty and the title stands alone.
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -314,14 +345,17 @@ class _Player extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Align(
-                alignment: Alignment.center,
-                child: Text(
-                  title,
-                  style: KayanDesign.videoTitle,
-                  textAlign: TextAlign.center,
+              if (child != null)
+                Positioned.fill(child: child!)
+              else
+                Align(
+                  alignment: Alignment.center,
+                  child: Text(
+                    title,
+                    style: KayanDesign.videoTitle,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -386,10 +420,26 @@ class _NextList extends StatelessWidget {
       );
 }
 
-class _Ticker extends StatelessWidget {
+class _Ticker extends StatefulWidget {
   const _Ticker({required this.text});
 
   final String text;
+
+  @override
+  State<_Ticker> createState() => _TickerState();
+}
+
+class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 20),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -401,17 +451,32 @@ class _Ticker extends StatelessWidget {
             Text(ScreenView.tickerLabel, style: KayanDesign.tickerLabel),
             const SizedBox(width: 20),
             Expanded(
-              child: ClipRect(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    text,
-                    style: KayanDesign.ticker,
-                    maxLines: 1,
-                    overflow: TextOverflow.clip,
-                    softWrap: false,
-                  ),
-                ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return ClipRect(
+                    child: AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) {
+                        final travel = constraints.maxWidth * 2;
+                        final offset =
+                            constraints.maxWidth - _controller.value * travel;
+                        return Transform.translate(
+                          offset: Offset(offset, 0),
+                          child: child,
+                        );
+                      },
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          widget.text,
+                          style: KayanDesign.ticker,
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],

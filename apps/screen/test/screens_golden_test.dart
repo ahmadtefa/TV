@@ -65,7 +65,10 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      // The ticker runs for ever, so the screen never settles; pump a fixed
+      // slice instead and every run lands on the same frame.
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
 
       await expectLater(
         find.byType(ReceptionScreen),

@@ -42,6 +42,9 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   Map<String, int> get clients => _clients;
   String get bootError => _bootError;
   bool get screenOn => _screenOn;
+
+  /// True once the screen has read the flash drive and started serving.
+  bool get started => _started;
   String get deviceName => _settings.deviceName;
   String get exitPassword => _settings.exitPassword;
 
