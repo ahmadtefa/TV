@@ -206,6 +206,8 @@ class _ImagesPanel extends StatelessWidget {
           builder: (context, constraints) {
             final rows = (products.length / columns).ceil();
             final items = products.take(columns * rows).toList();
+            final cellWidth =
+                (constraints.maxWidth - (columns - 1) * 16) / columns;
             return Column(
               children: [
                 for (var row = 0; row < rows; row++) ...[
@@ -219,6 +221,12 @@ class _ImagesPanel extends StatelessWidget {
                             child: row * columns + column < items.length
                                 ? _ProductTile(
                                     product: items[row * columns + column],
+                                    nameHeight: _nameHeightForRow(
+                                      items,
+                                      row,
+                                      columns,
+                                      cellWidth,
+                                    ),
                                   )
                                 : const SizedBox.shrink(),
                           ),
@@ -232,12 +240,41 @@ class _ImagesPanel extends StatelessWidget {
           },
         ),
       );
+
+  /// Every card in a row gets the height of the longest name in that row, so
+  /// the pictures stay the same size and the row stays straight.
+  double _nameHeightForRow(
+    List<ProductCard> items,
+    int row,
+    int columns,
+    double cellWidth,
+  ) {
+    var lines = 1;
+    for (var column = 0; column < columns; column++) {
+      final index = row * columns + column;
+      if (index >= items.length) continue;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: items[index].name,
+          style: KayanDesign.productName,
+        ),
+        textDirection: TextDirection.rtl,
+        maxLines: 6,
+      )..layout(maxWidth: cellWidth - 16);
+      final count = painter.computeLineMetrics().length;
+      if (count > lines) lines = count;
+    }
+    return 52 + (lines - 1) * 42;
+  }
 }
 
 class _ProductTile extends StatelessWidget {
-  const _ProductTile({required this.product});
+  const _ProductTile({required this.product, this.nameHeight = 52});
 
   final ProductCard product;
+
+  /// Height of the white name bar, the same for every card in the row.
+  final double nameHeight;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -251,25 +288,32 @@ class _ProductTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: product.imagePath == null
-                  ? ColoredBox(color: product.tone)
-                  : Image.file(
-                      File(product.imagePath!),
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stack) =>
-                          ColoredBox(color: product.tone),
-                    ),
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: product.imagePath == null
+                      ? ColoredBox(color: product.tone)
+                      : Image.file(
+                          File(product.imagePath!),
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stack) =>
+                              ColoredBox(color: product.tone),
+                        ),
+                ),
+              ),
             ),
-            Container(
-              constraints: const BoxConstraints(minHeight: 52),
-              color: const Color(0xFFFFFFFF),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Text(
-                product.name,
-                style: KayanDesign.productName,
-                textAlign: TextAlign.center,
-                softWrap: true,
+            SizedBox(
+              height: nameHeight,
+              child: Container(
+                color: const Color(0xFFFFFFFF),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  product.name,
+                  style: KayanDesign.productName,
+                  textAlign: TextAlign.center,
+                  softWrap: true,
+                ),
               ),
             ),
           ],
