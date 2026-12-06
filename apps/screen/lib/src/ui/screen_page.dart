@@ -122,6 +122,9 @@ class _ScreenPageState extends State<ScreenPage> {
       problemFix: problemFix,
       kioskExit: _kioskOpen,
       kioskError: _kioskError,
+      storageNote: service.media.usingFallback
+          ? ScreenView.internalStorageNote
+          : '',
     );
 
     return Scaffold(
@@ -169,7 +172,10 @@ class _ScreenPageState extends State<ScreenPage> {
   /// the official text from spec 709 v2.3, section 9.
   (String, String) _problem(ScreenService service) {
     final media = service.media;
-    if (!media.usbPresent) {
+    // No flash drive is not a problem: the screen keeps working on its own
+    // storage and says so quietly in the status bar. The red box is for the
+    // case where there is nowhere to write at all.
+    if (media.mediaDir == null) {
       return (ScreenView.usbMissingTitle, ScreenView.usbMissingFix);
     }
     final error = playbackErrorOf(service);

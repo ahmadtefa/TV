@@ -45,6 +45,7 @@ class ScreenView {
     this.empty = false,
     this.kioskExit = false,
     this.kioskError = false,
+    this.storageNote = '',
   });
 
   final String storeName;
@@ -69,6 +70,10 @@ class ScreenView {
   final bool kioskExit;
   final bool kioskError;
 
+  /// A quiet line in the status bar, such as the screen running on its own
+  /// storage because no flash drive is plugged in. Never a warning box.
+  final String storageNote;
+
   bool get hasProblem => problemTitle.isNotEmpty;
 
   ScreenView copyWith({
@@ -84,6 +89,7 @@ class ScreenView {
     bool? empty,
     bool? kioskExit,
     bool? kioskError,
+    String? storageNote,
   }) =>
       ScreenView(
         storeName: storeName,
@@ -104,6 +110,7 @@ class ScreenView {
         empty: empty ?? this.empty,
         kioskExit: kioskExit ?? this.kioskExit,
         kioskError: kioskError ?? this.kioskError,
+        storageNote: storageNote ?? this.storageNote,
       );
 
   static const List<ProductCard> demoProducts = [
@@ -155,7 +162,11 @@ class ScreenView {
   static const String usbMissingTitle =
       'المشكلة: الفلاشة غير موجودة في مدخل الشاشة.';
   static const String usbMissingFix =
-      'طريقة التصحيح: تركيب فلاشة الشاشة في المدخل ثم إعادة تشغيل الشاشة.';
+      'طريقة التصحيح: تركيب فلاشة في مدخل الشاشة، والشاشة هتلقطها لوحدها في أقل من دقيقة.';
+
+  /// Status-bar line while the screen runs on the device's own storage.
+  static const String internalStorageNote =
+      'الشاشة شغالة على الذاكرة الداخلية — ركّب فلاشة';
 
   static const String usbFullTitle =
       'المشكلة: المساحة على الفلاشة مش كافية للمحتوى الجديد.';

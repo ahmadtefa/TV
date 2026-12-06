@@ -42,6 +42,12 @@ void main() {
       problemTitle: ScreenView.usbMissingTitle,
       problemFix: ScreenView.usbMissingFix,
     ),
+    '09b-internal-storage': both.copyWith(
+      empty: true,
+      products: const [],
+      videos: const [],
+      storageNote: ScreenView.internalStorageNote,
+    ),
     '10-usb-full': both.copyWith(
       problemTitle: ScreenView.usbFullTitle,
       problemFix: ScreenView.usbFullFix,

@@ -50,7 +50,7 @@ class ReceptionScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _TopBar(),
-            _StatusBar(online: view.online),
+            _StatusBar(online: view.online, note: view.storageNote),
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
@@ -143,9 +143,10 @@ class _TopBar extends StatelessWidget {
 }
 
 class _StatusBar extends StatelessWidget {
-  const _StatusBar({required this.online});
+  const _StatusBar({required this.online, this.note = ''});
 
   final bool online;
+  final String note;
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +170,13 @@ class _StatusBar extends StatelessWidget {
             online ? ScreenView.onlineText : ScreenView.offlineText,
             style: KayanDesign.style(26, color: color),
           ),
+          if (note.isNotEmpty) ...[
+            const SizedBox(width: 28),
+            Text(
+              note,
+              style: KayanDesign.style(24, color: KayanDesign.secondary),
+            ),
+          ],
         ],
       ),
     );
