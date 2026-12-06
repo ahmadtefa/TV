@@ -125,6 +125,13 @@ class _ScreenPageState extends State<ScreenPage> {
       storageNote: service.media.usingFallback
           ? ScreenView.internalStorageNote
           : '',
+      pin: service.pin,
+      ipLine: '${service.localIp}:$kDefaultHttpPort',
+      showPairing: !service.hasPairing,
+      volumeSummary: service.media.volumeSummary,
+      diagnostics: service.media.diagnostics,
+      beaconLine: service.beaconLine,
+      beaconLog: service.beaconLog,
     );
 
     return Scaffold(

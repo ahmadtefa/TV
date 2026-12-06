@@ -50,7 +50,12 @@ class ReceptionScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _TopBar(),
-            _StatusBar(online: view.online, note: view.storageNote),
+            _StatusBar(
+              online: view.online,
+              note: view.storageNote,
+              summary: view.volumeSummary,
+              beacon: view.beaconLine,
+            ),
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
@@ -72,12 +77,18 @@ class ReceptionScreen extends StatelessWidget {
                     _KioskExitWindow(
                       passwordField: passwordField,
                       error: view.kioskError,
+                      pin: view.pin,
+                      address: view.ipLine,
+                      diagnostics: view.diagnostics,
+                      beaconLog: view.beaconLog,
                       onEnter: onKioskEnter,
                       onCancel: onKioskCancel,
                     ),
                 ],
               ),
             ),
+            if (view.showPairing)
+              _PairingStrip(pin: view.pin, address: view.ipLine),
             if (showTicker) _Ticker(text: view.tickerText),
           ],
         ),
@@ -143,10 +154,22 @@ class _TopBar extends StatelessWidget {
 }
 
 class _StatusBar extends StatelessWidget {
-  const _StatusBar({required this.online, this.note = ''});
+  const _StatusBar({
+    required this.online,
+    this.note = '',
+    this.summary = '',
+    this.beacon = '',
+  });
 
   final bool online;
   final String note;
+
+  /// How many storage places the screen can see.
+  final String summary;
+
+  /// Proof the discovery signal is going out, with this screen's address and
+  /// the time of the last one.
+  final String beacon;
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +198,21 @@ class _StatusBar extends StatelessWidget {
             Text(
               note,
               style: KayanDesign.style(24, color: KayanDesign.secondary),
+            ),
+          ],
+          const Spacer(),
+          if (beacon.isNotEmpty)
+            Flexible(
+              child: Text(
+                beacon,
+                style: KayanDesign.style(22, color: KayanDesign.tertiary),
+              ),
+            ),
+          if (summary.isNotEmpty) ...[
+            const SizedBox(width: 20),
+            Text(
+              summary,
+              style: KayanDesign.style(22, color: KayanDesign.tertiary),
             ),
           ],
         ],
@@ -712,12 +750,27 @@ class _KioskExitWindow extends StatelessWidget {
   const _KioskExitWindow({
     this.passwordField,
     required this.error,
+    this.pin = '',
+    this.address = '',
+    this.diagnostics = const [],
+    this.beaconLog = const [],
     this.onEnter,
     this.onCancel,
   });
 
   final Widget? passwordField;
   final bool error;
+
+  /// The pairing code and this screen's address, so the manager can be pointed
+  /// at the screen by hand when automatic discovery finds nothing.
+  final String pin;
+  final String address;
+
+  /// One line per storage volume the screen can see, with its path.
+  final List<String> diagnostics;
+
+  /// The network lines: where the discovery signal goes and what arrived.
+  final List<String> beaconLog;
   final VoidCallback? onEnter;
   final VoidCallback? onCancel;
 
@@ -756,6 +809,41 @@ class _KioskExitWindow extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(ScreenView.kioskErrorFix, style: KayanDesign.problem),
               ],
+              const SizedBox(height: 22),
+              Text(ScreenView.addressLabel, style: KayanDesign.small),
+              const SizedBox(height: 4),
+              Text(
+                address.isEmpty ? '—' : address,
+                style: KayanDesign.body,
+                textDirection: TextDirection.ltr,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${ScreenView.pairingTitle}: ${pin.isEmpty ? '—' : pin}',
+                style: KayanDesign.body,
+              ),
+              const SizedBox(height: 18),
+              Text(ScreenView.networkTitle, style: KayanDesign.small),
+              const SizedBox(height: 6),
+              for (final line in beaconLog)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    line,
+                    style: KayanDesign.style(21, color: KayanDesign.secondary),
+                  ),
+                ),
+              const SizedBox(height: 14),
+              Text(ScreenView.diagnosticsTitle, style: KayanDesign.small),
+              const SizedBox(height: 6),
+              for (final line in diagnostics)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    line,
+                    style: KayanDesign.style(21, color: KayanDesign.secondary),
+                  ),
+                ),
               const SizedBox(height: 26),
               Row(
                 children: [
@@ -774,6 +862,47 @@ class _KioskExitWindow extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      );
+}
+
+/// The bottom strip shown while no office program has paired yet: the six
+/// digits to type in the manager, and the address of this screen on the
+/// network, so pairing still works when automatic discovery finds nothing.
+class _PairingStrip extends StatelessWidget {
+  const _PairingStrip({required this.pin, required this.address});
+
+  final String pin;
+  final String address;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: KayanDesign.panel,
+        padding: const EdgeInsets.symmetric(
+          horizontal: KayanDesign.sideMargin,
+          vertical: 12,
+        ),
+        child: Row(
+          children: [
+            Text(ScreenView.pairingTitle, style: KayanDesign.small),
+            const SizedBox(width: 12),
+            Text(
+              pin.isEmpty ? '—' : pin,
+              style: KayanDesign.style(34, weight: 700),
+            ),
+            const SizedBox(width: 26),
+            Text(
+              '${ScreenView.addressLabel}: ${address.isEmpty ? '—' : address}',
+              style: KayanDesign.style(24, color: KayanDesign.secondary),
+            ),
+            const SizedBox(width: 26),
+            Expanded(
+              child: Text(
+                ScreenView.pairingHint,
+                style: KayanDesign.style(22, color: KayanDesign.tertiary),
+              ),
+            ),
+          ],
         ),
       );
 }

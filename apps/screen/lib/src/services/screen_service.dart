@@ -51,6 +51,49 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   /// True once any office program has paired with this screen.
   bool get hasPairing => _settings.tokens.isNotEmpty;
 
+  DiscoveryBeacon? get beacon => _beacon;
+
+  /// One status-bar line proving the screen is sending its discovery signal,
+  /// with its own address and the time of the last signal. Without this a
+  /// silent beacon looks exactly like a network problem.
+  String get beaconLine {
+    final beacon = _beacon;
+    if (beacon == null) return 'مش ببعت إشارة على $kDefaultDiscoveryPort';
+    final at = beacon.lastAnnounceAt;
+    return 'ببعت إشارة على $kDefaultDiscoveryPort · '
+        '${_localIp.isEmpty ? '—' : _localIp} · '
+        '${beacon.announceCount} إشارة · '
+        'آخر واحدة ${_clock(at)}';
+  }
+
+  /// The network half of the diagnostics panel behind the kiosk window: where
+  /// the signals go, how many went out, and whether any search request from a
+  /// manager program arrived.
+  List<String> get beaconLog {
+    final beacon = _beacon;
+    if (beacon == null) {
+      return ['مفيش إشارة بتتبعت على $kDefaultDiscoveryPort.'];
+    }
+    final probeAt = beacon.lastProbeAt;
+    return [
+      'ببعت إشارة على $kDefaultDiscoveryPort إلى: ${beacon.targets.join(' , ')}',
+      'عدد الإشارات: ${beacon.announceCount} — آخر واحدة ${_clock(beacon.lastAnnounceAt)}',
+      'عنوان الشاشة: ${_localIp.isEmpty ? '—' : _localIp}:$kDefaultHttpPort',
+      if (probeAt == null)
+        'وصل طلبات بحث من برنامج المدير: 0'
+      else
+        'وصل طلبات بحث: ${beacon.probeCount} — آخر واحد من '
+            '${beacon.lastProbeFrom} في ${_clock(probeAt)}',
+      if (beacon.lastError.isNotEmpty) 'آخر خطأ في الإرسال: ${beacon.lastError}',
+    ];
+  }
+
+  static String _clock(DateTime? at) {
+    if (at == null) return '—';
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(at.hour)}:${two(at.minute)}:${two(at.second)}';
+  }
+
   bool get displayConnected => (_clients['display'] ?? 0) > 0;
   bool get managerConnected => (_clients['manager'] ?? 0) > 0;
 
@@ -96,7 +139,14 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     }
     _server = server;
 
-    _beacon = await KayanDiscovery.startBeacon(device: () => device);
+    _beacon = await KayanDiscovery.startBeacon(
+      device: () => device,
+      broadcastAddresses: () async {
+        final fromAndroid = await _device.broadcasts();
+        if (fromAndroid.isNotEmpty) return fromAndroid;
+        return KayanDiscovery.guessBroadcasts();
+      },
+    );
 
     _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) => _publishStatus());
     _usbTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkUsb());

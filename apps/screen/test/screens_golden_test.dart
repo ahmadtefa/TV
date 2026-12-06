@@ -19,9 +19,12 @@ void main() {
     await loader.load();
   });
 
-  const both = ScreenView();
-  const imagesOnly = ScreenView(mode: ScreenMode.images);
-  const videosOnly = ScreenView(mode: ScreenMode.videos);
+  const both = ScreenView(
+    beaconLine: 'ببعت إشارة على 47801 · 192.168.1.24 · 148 إشارة · آخر واحدة 17:34:52',
+    volumeSummary: 'شايفة 2 مكان تخزين',
+  );
+  final imagesOnly = both.copyWith(mode: ScreenMode.images);
+  final videosOnly = both.copyWith(mode: ScreenMode.videos);
 
   final states = <String, ScreenView>{
     '01-both': both,
@@ -56,6 +59,36 @@ void main() {
     '12-kiosk-exit': both.copyWith(kioskExit: true),
     '12b-kiosk-exit-wrong-password':
         both.copyWith(kioskExit: true, kioskError: true),
+    // The kiosk window doubles as the diagnostics screen: address, pairing
+    // code and every storage volume the app can see, with its path.
+    '12c-kiosk-diagnostics': both.copyWith(
+      kioskExit: true,
+      pin: '482913',
+      ipLine: '192.168.1.24:47800',
+      diagnostics: const [
+        'مكان المحتوى الحالي: /storage/1A2B-3C4D/KayanTV',
+        'ذاكرة الجهاز emulated — /storage/emulated/0 — قابلة للكتابة',
+        'فلاشة 1A2B-3C4D — /storage/1A2B-3C4D — قابلة للكتابة',
+      ],
+      beaconLog: const [
+        'ببعت إشارة على 47801 إلى: 255.255.255.255 , 192.168.1.255',
+        'عدد الإشارات: 148 — آخر واحدة 17:34:52',
+        'عنوان الشاشة: 192.168.1.24:47800',
+        'وصل طلبات بحث: 3 — آخر واحد من 192.168.1.10 في 17:34:50',
+      ],
+    ),
+    // First run, nothing paired yet: the code and the address are on screen so
+    // the manager can be pointed at this screen by hand.
+    '14-pairing': both.copyWith(
+      empty: true,
+      products: const [],
+      videos: const [],
+      showPairing: true,
+      pin: '482913',
+      ipLine: '192.168.1.24:47800',
+      beaconLine: 'ببعت إشارة على 47801 · 192.168.1.24 · 148 إشارة · آخر واحدة 17:34:52',
+      volumeSummary: 'شايفة 2 مكان تخزين',
+    ),
     // Long names: nothing is cut and nothing turns into «...».
     '13-long-names': both.copyWith(
       products: const [

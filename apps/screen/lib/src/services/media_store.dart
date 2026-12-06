@@ -23,6 +23,7 @@ class MediaStore extends ChangeNotifier {
   String _error = '';
 
   bool _fallback = false;
+  List<StorageVolume> _scanned = const [];
 
   /// True while the screen runs on the device's own storage because no flash
   /// drive is plugged in.
@@ -35,6 +36,53 @@ class MediaStore extends ChangeNotifier {
   String get error => _error;
   String get volumeLabel => _volume?.label ?? '';
 
+  /// Every storage volume the Android side reported on the last scan, writable
+  /// or not. This is what the diagnostics panel prints, so a flash drive the
+  /// system mounts but the app cannot write to is visible instead of silent.
+  List<StorageVolume> get scanned => _scanned;
+
+  /// One line per volume, for the diagnostics panel behind the kiosk window.
+  List<String> get diagnostics => diagnosticsFor(_scanned, _root);
+
+  /// The lines the diagnostics panel prints: the folder the content is in, then
+  /// every volume Android reported with its path and whether it can be written
+  /// to. A drive that is mounted read-only says so here instead of failing
+  /// silently.
+  static List<String> diagnosticsFor(List<StorageVolume> volumes, String? root) {
+    final lines = <String>['مكان المحتوى الحالي: ${root ?? '—'}'];
+    if (volumes.isEmpty) {
+      lines.add('الشاشة مش شايفة أي مكان تخزين.');
+      return lines;
+    }
+    for (final volume in volumes) {
+      final kind = volume.removable ? 'فلاشة' : 'ذاكرة الجهاز';
+      final access = volume.writable ? 'قابلة للكتابة' : 'مش قابلة للكتابة';
+      final label = volume.label.isEmpty ? volume.uuid : volume.label;
+      lines.add('$kind $label — ${volume.displayPath} — $access');
+    }
+    return lines;
+  }
+
+  /// A short line for the status bar: how many places the screen can see.
+  String get volumeSummary =>
+      _scanned.isEmpty ? 'مش شايفة أي مكان تخزين' : 'شايفة ${_scanned.length} مكان تخزين';
+
+  /// Picks the flash drive: a writable removable volume with room on it,
+  /// largest free space first, then any writable volume. A mounted drive that
+  /// came back read-only is skipped instead of failing the whole scan.
+  static StorageVolume? pickBest(List<StorageVolume> volumes) {
+    StorageVolume? best;
+    for (final volume in volumes) {
+      if (!volume.writable || volume.path.isEmpty) continue;
+      if (volume.totalBytes <= 0) continue;
+      final better = best == null ||
+          (volume.removable && !best.removable) ||
+          (volume.removable == best.removable && volume.freeBytes > best.freeBytes);
+      if (better) best = volume;
+    }
+    return best;
+  }
+
   bool get spaceLow => _totalBytes > 0 && _freeBytes / _totalBytes < 0.1;
 
   Directory? get mediaDir => _root == null ? null : Directory('$_root/media');
@@ -44,14 +92,8 @@ class MediaStore extends ChangeNotifier {
   /// space first. Falls back to the first volume that accepts writes.
   Future<void> refresh() async {
     final volumes = await _channel.volumes();
-    StorageVolume? best;
-    for (final volume in volumes) {
-      if (volume.totalBytes <= 0) continue;
-      final better = best == null ||
-          (volume.removable && !best.removable) ||
-          (volume.removable == best.removable && volume.freeBytes > best.freeBytes);
-      if (better) best = volume;
-    }
+    _scanned = volumes;
+    final best = pickBest(volumes);
     if (best == null) {
       await _useFallback('الفلاشة مش راكبة — الشاشة شغالة على الذاكرة الداخلية');
       return;

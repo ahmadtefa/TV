@@ -46,6 +46,13 @@ class ScreenView {
     this.kioskExit = false,
     this.kioskError = false,
     this.storageNote = '',
+    this.pin = '',
+    this.ipLine = '',
+    this.showPairing = false,
+    this.volumeSummary = '',
+    this.diagnostics = const [],
+    this.beaconLine = '',
+    this.beaconLog = const [],
   });
 
   final String storeName;
@@ -74,6 +81,34 @@ class ScreenView {
   /// storage because no flash drive is plugged in. Never a warning box.
   final String storageNote;
 
+  /// The six digits the manager program pairs with.
+  final String pin;
+
+  /// The screen's own address on the network, `192.168.1.20:47800`.
+  final String ipLine;
+
+  /// True while no office program has paired yet: the code and the address are
+  /// on the screen so the manager can be pointed at this screen by hand when
+  /// automatic discovery finds nothing.
+  final bool showPairing;
+
+  /// A short line in the status bar with how many storage places the screen
+  /// can see, so a flash drive that Android mounts but the app cannot write to
+  /// is visible without opening anything.
+  final String volumeSummary;
+
+  /// One line per storage volume, printed in the diagnostics panel behind the
+  /// kiosk window.
+  final List<String> diagnostics;
+
+  /// The status-bar line that proves the discovery signal is going out, with
+  /// this screen's address and the time of the last signal.
+  final String beaconLine;
+
+  /// The network lines of the diagnostics panel: broadcast targets, how many
+  /// signals went out, and whether any search request arrived.
+  final List<String> beaconLog;
+
   bool get hasProblem => problemTitle.isNotEmpty;
 
   ScreenView copyWith({
@@ -90,6 +125,13 @@ class ScreenView {
     bool? kioskExit,
     bool? kioskError,
     String? storageNote,
+    String? pin,
+    String? ipLine,
+    bool? showPairing,
+    String? volumeSummary,
+    List<String>? diagnostics,
+    String? beaconLine,
+    List<String>? beaconLog,
   }) =>
       ScreenView(
         storeName: storeName,
@@ -111,6 +153,13 @@ class ScreenView {
         kioskExit: kioskExit ?? this.kioskExit,
         kioskError: kioskError ?? this.kioskError,
         storageNote: storageNote ?? this.storageNote,
+        pin: pin ?? this.pin,
+        ipLine: ipLine ?? this.ipLine,
+        showPairing: showPairing ?? this.showPairing,
+        volumeSummary: volumeSummary ?? this.volumeSummary,
+        diagnostics: diagnostics ?? this.diagnostics,
+        beaconLine: beaconLine ?? this.beaconLine,
+        beaconLog: beaconLog ?? this.beaconLog,
       );
 
   static const List<ProductCard> demoProducts = [
@@ -179,6 +228,13 @@ class ScreenView {
   static const String kioskPasswordLabel = 'كلمة المرور';
   static const String kioskEnter = 'تأكيد الخروج';
   static const String kioskCancel = 'إلغاء';
+  static const String pairingTitle = 'كود الربط';
+  static const String pairingHint =
+      'اكتب الكود ده في «برنامج المدير» على اللابتوب';
+  static const String addressLabel = 'عنوان الشاشة';
+  static const String diagnosticsTitle = 'أماكن التخزين اللي الشاشة شايفاها';
+  static const String networkTitle = 'الاتصال والشبكة';
+
   static const String kioskErrorTitle = 'المشكلة: كلمة المرور غير صحيحة.';
   static const String kioskErrorFix =
       'طريقة التصحيح: إدخال كلمة المرور الصحيحة ثم «تأكيد الخروج».';
