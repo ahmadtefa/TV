@@ -24,6 +24,9 @@ jobs:
           dart pub get
           dart analyze
           dart test
+      - name: فحص الشبكة بالعميل المرجعي
+        working-directory: packages/kayan_tv_protocol
+        run: dart run tool/selfcheck.dart
 
   screen:
     name: تطبيق الشاشة (APK)

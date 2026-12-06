@@ -199,11 +199,24 @@ class ScreenApi {
   }
 
   /// Leaves kiosk mode. The screen only accepts this from the manager app.
-  Future<void> exitKiosk() async {
+  ///
+  /// The screen answers with its own state rather than a bare error code, so
+  /// all three answers (left kiosk, not in kiosk, not the paired manager) come
+  /// back as a [KioskExit] with the Arabic reason to show.
+  Future<KioskExit> exitKiosk() async {
     final response = await _client
         .post(_uri('/api/v1/kiosk/exit'), headers: _headers, body: '{}')
         .timeout(const Duration(seconds: 10));
-    _decode(response);
+    final body = _body(response);
+    if (response.statusCode == 200 ||
+        response.statusCode == 409 ||
+        response.statusCode == 401) {
+      return KioskExit.fromJson(body);
+    }
+    throw KayanProtocolException(
+      body['error'] as String? ?? 'خطأ من الشاشة (${response.statusCode})',
+      statusCode: response.statusCode,
+    );
   }
 
   Future<void> setMode(PlayMode mode) async {
@@ -236,16 +249,19 @@ class ScreenApi {
 
   void close() => _client.close();
 
-  Map<String, Object?> _decode(http.Response response) {
-    Map<String, Object?> body = const {};
-    if (response.body.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        if (decoded is Map) body = decoded.cast<String, Object?>();
-      } on FormatException {
-        body = const {};
-      }
+  Map<String, Object?> _body(http.Response response) {
+    if (response.body.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map) return decoded.cast<String, Object?>();
+    } on FormatException {
+      return const {};
     }
+    return const {};
+  }
+
+  Map<String, Object?> _decode(http.Response response) {
+    final body = _body(response);
     if (response.statusCode >= 400) {
       throw KayanProtocolException(
         body['error'] as String? ?? 'خطأ من الشاشة (${response.statusCode})',

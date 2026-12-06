@@ -1,0 +1,84 @@
+import 'dart:io';
+
+import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+
+/// A screen that answers the protocol without any Android device, so
+/// `tools/verify_screen.sh` can be exercised against localhost.
+class Fake implements ScreenServerDelegate {
+  bool inKiosk = true;
+
+  @override
+  KayanDevice get device => const KayanDevice(
+      id: 'fake-1', name: kDefaultScreenName, ip: '127.0.0.1', port: 47800);
+
+  @override
+  ScreenStatus get status => const ScreenStatus(
+      mode: PlayMode.images,
+      usbPresent: true,
+      usbFreeBytes: 8000000000,
+      usbTotalBytes: 16000000000,
+      playing: true,
+      nowTitle: 'اختبار',
+      revision: 1);
+
+  @override
+  Future<String?> pair({
+    required String pin,
+    required String client,
+    required String name,
+  }) async =>
+      pin == '123456' ? '$client-${DateTime.now().microsecondsSinceEpoch}' : null;
+
+  @override
+  Future<void> receiveUpload(String file, Stream<List<int>> data) async {
+    await data.drain<void>();
+  }
+
+  @override
+  Future<PushResult> applyManifest(PlaylistManifest manifest) async =>
+      PushResult(
+        revision: manifest.revision,
+        savedFiles: manifest.allItems.map((item) => item.file).toList(),
+      );
+
+  @override
+  Future<CallRequest> ring(CallRequest request) async => request;
+
+  @override
+  Future<void> answerCall(String callId, String by) async {}
+
+  @override
+  Future<void> cancelCall(String callId) async {}
+
+  @override
+  Future<void> setTicker(TickerConfig ticker) async {}
+
+  @override
+  Future<void> setMode(PlayMode mode) async {}
+
+  @override
+  Future<LiveAnswer> startLive(LiveRequest request) async =>
+      LiveAnswer(sessionId: request.sessionId);
+
+  @override
+  Future<void> stopLive() async {}
+
+  @override
+  Future<bool> exitKiosk() async {
+    if (!inKiosk) return false;
+    inKiosk = false;
+    return true;
+  }
+
+  @override
+  void clientConnectionChanged(Map<String, int> connectedClients) {}
+}
+
+Future<void> main(List<String> args) async {
+  final server = KayanScreenServer(delegate: Fake(), port: 47800, pin: '123456');
+  await server.start();
+  stdout.writeln('fake screen on 47800');
+  await Future<void>.delayed(const Duration(seconds: 90));
+  await server.stop();
+  exit(0);
+}

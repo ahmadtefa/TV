@@ -663,19 +663,26 @@ class CallRequest {
   final String answeredBy;
   final DateTime? at;
 
+  /// `id` is the wire key the manager app reads; `callId` stays next to it so
+  /// a client that already stored the longer name keeps working.
   Map<String, Object?> toJson() => {
+        'id': callId,
         'callId': callId,
         'from': from,
         'role': role,
         'timeoutSec': timeoutSec,
+        'answeredBy': answeredBy,
         'at': (at ?? DateTime.now()).toUtc().toIso8601String(),
       };
 
   factory CallRequest.fromJson(Map<String, Object?> json) => CallRequest(
-        callId: json['callId'] as String? ?? '',
+        callId: (json['id'] as String?) ??
+            (json['callId'] as String?) ??
+            '',
         from: json['from'] as String? ?? '',
         role: json['role'] as String? ?? 'المدير المسئول',
         timeoutSec: (json['timeoutSec'] as num?)?.toInt() ?? 45,
+        answeredBy: json['answeredBy'] as String? ?? '',
         at: DateTime.tryParse(json['at'] as String? ?? '')?.toLocal(),
       );
 }
@@ -773,10 +780,21 @@ class ScreenEvent {
 
   String encode() => jsonEncode(toJson());
 
-  factory ScreenEvent.fromJson(Map<String, Object?> json) => ScreenEvent(
-        json['type'] as String? ?? '',
-        (json['data'] as Map?)?.cast<String, Object?>() ?? const {},
-      );
+  /// Reads an event the way the screen sends it: `type` plus the payload keys
+  /// flattened next to it. A `data` object is still accepted for older
+  /// clients and merged in.
+  factory ScreenEvent.fromJson(Map<String, Object?> json) {
+    final data = <String, Object?>{};
+    json.forEach((key, value) {
+      if (key != 'type') data[key] = value;
+    });
+    final nested = data['data'];
+    if (nested is Map) {
+      data.remove('data');
+      data.addAll(nested.cast<String, Object?>());
+    }
+    return ScreenEvent(json['type'] as String? ?? '', data);
+  }
 
   static ScreenEvent? tryParse(String raw) {
     try {
@@ -790,6 +808,25 @@ class ScreenEvent {
       return null;
     }
   }
+}
+
+/// The screen's answer to `POST /api/v1/kiosk/exit`.
+///
+/// The screen answers with its state instead of an error code: it left kiosk
+/// mode, it was not in it, or the caller is not the paired manager. [error]
+/// always carries the Arabic cause and the fix, so the manager shows it as is.
+class KioskExit {
+  const KioskExit({required this.exited, this.error = ''});
+
+  final bool exited;
+  final String error;
+
+  factory KioskExit.fromJson(Map<String, Object?> json) => KioskExit(
+        exited: json['exited'] as bool? ?? false,
+        error: json['error'] as String? ?? '',
+      );
+
+  Map<String, Object?> toJson() => {'exited': exited, 'error': error};
 }
 
 /// Raised when the screen answers with an error or is unreachable.

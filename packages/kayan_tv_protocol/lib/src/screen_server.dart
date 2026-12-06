@@ -94,8 +94,13 @@ class KayanScreenServer {
   }
 
   /// Adds a token restored from storage at startup.
+  ///
+  /// The kind is read from the token itself (`manager-…`, `display-…`), so a
+  /// screen that restarts keeps telling the manager apart from the display.
   void rememberToken(String token) {
-    if (token.isNotEmpty) _tokens.add(token);
+    if (token.isEmpty) return;
+    _tokens.add(token);
+    _tokenKinds[token] = _kindFromToken(token);
   }
 
   /// Sends an event to every connected client.
@@ -127,6 +132,11 @@ class KayanScreenServer {
       }
       if (request.method == 'POST' && path == '/api/v1/pair') {
         return await _handlePair(request);
+      }
+      // Kiosk exit has its own three answers (left kiosk / not in kiosk / not
+      // paired as manager), so it is handled before the generic token gate.
+      if (request.method == 'POST' && path == '/api/v1/kiosk/exit') {
+        return await _handleKioskExit(request);
       }
       if (!_authorized(request)) {
         return await _json(
@@ -173,14 +183,6 @@ class KayanScreenServer {
         }
         await delegate.stopLive();
         broadcast(ScreenEvent(ScreenEvent.liveStopped));
-        return await _json(request, 200, {'ok': true});
-      }
-      if (request.method == 'POST' && path == '/api/v1/kiosk/exit') {
-        if (_clientKind(request) != 'manager') {
-          return await _json(
-              request, 403, {'error': 'أمر الخروج من الكشك للمدير بس'});
-        }
-        await delegate.exitKiosk();
         return await _json(request, 200, {'ok': true});
       }
       if (request.method == 'POST' && path == '/api/v1/mode') {
@@ -232,10 +234,35 @@ class KayanScreenServer {
       return await _json(request, 403, {'error': 'الربط مرفوض'});
     }
     _tokens.add(token);
+    _tokenKinds[token] = body['client'] as String? ?? _kindFromToken(token);
     return await _json(request, 200, {
       'token': token,
       'device': delegate.device.toJson(),
     });
+  }
+
+  /// `POST /api/v1/kiosk/exit` — the manager's only way out of kiosk mode.
+  ///
+  /// 200 when the screen left kiosk mode, 409 when it was not in it, and 401
+  /// when the caller is not the paired manager. Every answer carries the Arabic
+  /// cause and the fix, so the manager can show it as it is.
+  Future<void> _handleKioskExit(HttpRequest request) async {
+    final authorized = _authorized(request, allowQueryToken: true);
+    if (!authorized || _clientKind(request) != 'manager') {
+      return await _json(request, 401, {
+        'exited': false,
+        'error': 'الجهاز مش مقترن كبرنامج مدير. '
+            'اربط الشاشة بكود الـPIN من برنامج المدير.',
+      });
+    }
+    final exited = await delegate.exitKiosk();
+    if (!exited) {
+      return await _json(request, 409, {
+        'exited': false,
+        'error': 'الشاشة مش في وضع الكشك. مفيش حاجة تتعمل.',
+      });
+    }
+    return await _json(request, 200, {'exited': true, 'error': ''});
   }
 
   Future<void> _handleUpload(HttpRequest request) async {
@@ -317,14 +344,20 @@ class KayanScreenServer {
   String _clientKind(HttpRequest request) {
     final header = request.headers.value(HttpHeaders.authorizationHeader) ?? '';
     if (header.startsWith('Bearer ')) {
-      final kind = _tokenKinds[header.substring(7).trim()];
-      if (kind != null) return kind;
+      return _kindFromToken(header.substring(7).trim());
     }
     final query = request.uri.queryParameters['token'];
-    if (query != null) {
-      final kind = _tokenKinds[query];
-      if (kind != null) return kind;
-    }
+    if (query != null && query.isNotEmpty) return _kindFromToken(query);
+    return 'client';
+  }
+
+  /// Which client a token belongs to. Pairing records it; a token restored
+  /// from storage carries its kind in its own prefix (`manager-…`).
+  String _kindFromToken(String token) {
+    final known = _tokenKinds[token];
+    if (known != null) return known;
+    if (token.startsWith('manager-')) return 'manager';
+    if (token.startsWith('display-')) return 'display';
     return 'client';
   }
 
