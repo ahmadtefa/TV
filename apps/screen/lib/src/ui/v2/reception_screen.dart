@@ -49,7 +49,7 @@ class ReceptionScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TopBar(storeName: view.storeName),
+            const _TopBar(),
             _StatusBar(online: view.online),
             Expanded(
               child: Stack(
@@ -86,7 +86,7 @@ class ReceptionScreen extends StatelessWidget {
   }
 
   Widget _body() {
-    if (view.startup) return _Startup(storeName: view.storeName);
+    if (view.startup) return const _Startup();
     if (view.empty) return _EmptyContent(mode: view.mode);
     switch (view.mode) {
       case ScreenMode.both:
@@ -118,9 +118,7 @@ class ReceptionScreen extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.storeName});
-
-  final String storeName;
+  const _TopBar();
 
   @override
   Widget build(BuildContext context) => Container(
@@ -129,7 +127,14 @@ class _TopBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: KayanDesign.sideMargin),
         child: Row(
           children: [
-            Text(storeName, style: KayanDesign.storeName),
+            // The Kayan lockup (mark + word) in place of the store name; the
+            // "Integrated Solutions" line of the full logo is too small to read
+            // from across the room, so the short lockup is used here.
+            Image.asset(
+              'assets/brand/kayan-wordmark.png',
+              height: 54,
+              fit: BoxFit.contain,
+            ),
             const Spacer(),
             Text(ScreenView.screenName, style: KayanDesign.screenName),
           ],
@@ -621,15 +626,18 @@ class _ProblemOverlay extends StatelessWidget {
 }
 
 class _Startup extends StatelessWidget {
-  const _Startup({required this.storeName});
-
-  final String storeName;
+  const _Startup();
 
   @override
   Widget build(BuildContext context) => Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(storeName, style: KayanDesign.style(120, weight: 700)),
+          // The full logo, tagline included: there is room for it here.
+          Image.asset(
+            'assets/brand/kayan-logo.png',
+            height: 190,
+            fit: BoxFit.contain,
+          ),
           const SizedBox(height: 12),
           Text(ScreenView.screenName, style: KayanDesign.style(44)),
           const SizedBox(height: 48),

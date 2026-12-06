@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/brand/
   fonts:
     # Tajawal (SIL Open Font License) is the Arabic face of the screen: it is
     # legible from 3-5 metres and ships the weights the design uses.

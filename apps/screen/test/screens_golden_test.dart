@@ -88,6 +88,11 @@ void main() {
           ),
         ),
       );
+      // The logo is decoded off the fake clock, so give the real event loop a
+      // moment to finish the codecs before the frame is captured.
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      });
       // The ticker runs for ever, so the screen never settles; pump a fixed
       // slice instead and every run lands on the same frame.
       await tester.pump(const Duration(milliseconds: 50));
