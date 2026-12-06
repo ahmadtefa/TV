@@ -20,6 +20,7 @@ class SettingsStore {
   static const _kTokens = 'tokens';
   static const _kManifest = 'manifest';
   static const _kRevision = 'revision';
+  static const _kBrightness = 'brightness';
 
   String get deviceId {
     final existing = _prefs.getString(_kDeviceId);
@@ -76,6 +77,13 @@ class SettingsStore {
   }
 
   int get revision => _prefs.getInt(_kRevision) ?? 0;
+
+  /// Panel brightness, kept so the screen comes back the same after a power cut.
+  int get brightness =>
+      clampBrightness(_prefs.getInt(_kBrightness) ?? kDefaultBrightness);
+
+  Future<void> setBrightness(int percent) =>
+      _prefs.setInt(_kBrightness, clampBrightness(percent));
 
   /// The last playlist, so the screen keeps working after a restart.
   PlaylistManifest get manifest {

@@ -55,6 +55,10 @@ class DeviceChannel {
 
   Future<void> setScreenOn(bool on) => _invoke('setScreenOn', {'on': on});
 
+  /// Panel brightness as a percentage; the Android side clamps it too.
+  Future<void> setBrightness(int percent) =>
+      _invoke('setBrightness', {'percent': percent});
+
   /// Pins the app to the foreground. Returns true when the device is a device
   /// owner and the app cannot be left at all.
   Future<bool> enterKiosk() async {

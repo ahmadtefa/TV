@@ -22,6 +22,8 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private var ringtone: Ringtone? = null
     private var lockedTask = false
+    private var screenOff = false
+    private var brightnessOverride = -1f
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -40,6 +42,10 @@ class MainActivity : FlutterActivity() {
                     }
                     "setScreenOn" -> {
                         setScreenOn(call.argument<Boolean>("on") ?: true)
+                        result.success(null)
+                    }
+                    "setBrightness" -> {
+                        setBrightness(call.argument<Int>("percent") ?: 100)
                         result.success(null)
                     }
                     "enterKiosk" -> result.success(enterKiosk())
@@ -159,14 +165,34 @@ class MainActivity : FlutterActivity() {
 
     private fun setScreenOn(on: Boolean) {
         runOnUiThread {
+            screenOff = !on
             if (on) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 window.attributes = window.attributes.apply {
-                    screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    screenBrightness = if (brightnessOverride >= 0f) {
+                        brightnessOverride
+                    } else {
+                        WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    }
                 }
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 window.attributes = window.attributes.apply { screenBrightness = 0f }
+            }
+        }
+    }
+
+    /**
+     * The manager's brightness slider. The window override follows the chosen
+     * percentage; while the power schedule has the panel off it stays at zero,
+     * so setting the brightness never lights the screen by itself.
+     */
+    private fun setBrightness(percent: Int) {
+        val clamped = percent.coerceIn(10, 100)
+        brightnessOverride = clamped / 100f
+        runOnUiThread {
+            window.attributes = window.attributes.apply {
+                screenBrightness = if (screenOff) 0f else brightnessOverride
             }
         }
     }

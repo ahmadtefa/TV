@@ -15,6 +15,13 @@ class _FakeDelegate implements ScreenServerDelegate {
   String? answeredBy;
   int clients = 0;
 
+  int brightness = kDefaultBrightness;
+
+  @override
+  Future<void> setBrightness(int percent) async {
+    brightness = clampBrightness(percent);
+  }
+
   @override
   PlaylistManifest? get savedPlaylist => lastManifest;
 

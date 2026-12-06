@@ -258,6 +258,19 @@ class ScreenApi {
     );
   }
 
+  /// Sets the panel brightness (10..100). The screen clamps and keeps it.
+  Future<int> setBrightness(int percent) async {
+    final response = await _client
+        .post(
+          _uri('/api/v1/brightness'),
+          headers: _headers,
+          body: jsonEncode({'percent': percent}),
+        )
+        .timeout(const Duration(seconds: 10));
+    final body = _decode(response);
+    return (body['percent'] as num?)?.toInt() ?? clampBrightness(percent);
+  }
+
   Future<void> setMode(PlayMode mode) async {
     final response = await _client
         .post(

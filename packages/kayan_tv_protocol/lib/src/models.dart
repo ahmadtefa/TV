@@ -544,6 +544,17 @@ class PlaylistManifest {
 }
 
 /// What the screen is doing right now.
+/// The panel brightness range the manager's slider moves through. Ten is the
+/// lowest, so a slider dragged to the end never leaves the screen black by
+/// accident while the office is open.
+const int kMinBrightness = 10;
+const int kMaxBrightness = 100;
+const int kDefaultBrightness = 100;
+
+/// Keeps a brightness value inside [kMinBrightness]..[kMaxBrightness].
+int clampBrightness(int percent) =>
+    percent < kMinBrightness ? kMinBrightness : (percent > kMaxBrightness ? kMaxBrightness : percent);
+
 class ScreenStatus {
   const ScreenStatus({
     this.mode = PlayMode.both,
@@ -562,6 +573,7 @@ class ScreenStatus {
     this.error = '',
     this.liveTitle = '',
     this.liveFrom = '',
+    this.brightness = kDefaultBrightness,
     this.updatedAt,
   });
 
@@ -589,6 +601,9 @@ class ScreenStatus {
   /// Set while a live mirror is playing.
   final String liveTitle;
   final String liveFrom;
+
+  /// Panel brightness as a percentage, [kMinBrightness]..100.
+  final int brightness;
   final DateTime? updatedAt;
 
   bool get live => liveTitle.isNotEmpty || liveFrom.isNotEmpty;
@@ -612,6 +627,7 @@ class ScreenStatus {
         'error': error,
         'liveTitle': liveTitle,
         'liveFrom': liveFrom,
+        'brightness': brightness,
         'updatedAt': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
       };
 
@@ -634,6 +650,9 @@ class ScreenStatus {
                 (json['ticker'] as Map).cast<String, Object?>(),
               ),
         error: json['error'] as String? ?? '',
+        brightness: clampBrightness(
+          (json['brightness'] as num?)?.toInt() ?? kDefaultBrightness,
+        ),
         updatedAt:
             DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toLocal(),
       );

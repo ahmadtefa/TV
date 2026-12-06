@@ -103,6 +103,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     _powerTimer = Timer.periodic(const Duration(seconds: 30), (_) => _applyPowerSchedule());
 
     await _device.setScreenOn(true);
+    await _device.setBrightness(_settings.brightness);
     await _device.enterKiosk();
     _kioskActive = true;
 
@@ -268,6 +269,17 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     notifyListeners();
   }
 
+  /// Sets the panel brightness from the manager's display tab and keeps it, so
+  /// the screen comes back at the same brightness after a power cut.
+  @override
+  Future<void> setBrightness(int percent) async {
+    final value = clampBrightness(percent);
+    await _settings.setBrightness(value);
+    await _device.setBrightness(value);
+    _publishStatus();
+    notifyListeners();
+  }
+
   /// The playlist the screen is playing now, for the manager's display tab.
   @override
   PlaylistManifest? get savedPlaylist => _settings.manifest;
@@ -374,6 +386,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         ticker: playback.manifest.ticker,
         liveTitle: live.title,
         liveFrom: live.from,
+        brightness: _settings.brightness,
         error: media.error.isNotEmpty ? media.error : playback.error,
       );
 

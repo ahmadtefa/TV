@@ -12,6 +12,7 @@ class _FakeScreen implements ScreenServerDelegate {
 
   bool inKiosk;
   bool usbPresent = true;
+  int brightness = kDefaultBrightness;
   PlaylistManifest? stored;
   List<MediaFileInfo> files = const [];
   int exitCalls = 0;
@@ -38,7 +39,13 @@ class _FakeScreen implements ScreenServerDelegate {
         usbTotalBytes: usbPresent ? 16000000000 : 0,
         playing: true,
         nowTitle: 'زيت ذرة',
+        brightness: brightness,
       );
+
+  @override
+  Future<void> setBrightness(int percent) async {
+    brightness = clampBrightness(percent);
+  }
 
   @override
   PlaylistManifest? get savedPlaylist => stored;
@@ -368,6 +375,46 @@ void main() {
       socket.add(jsonEncode({'type': 'ping'}));
       await done.future.timeout(const Duration(seconds: 5));
       expect(events.last.type, 'pong');
+    });
+  });
+
+  group('السطوع', () {
+    test('السطوع بيتظبط وبيبان في الحالة', () async {
+      final (_, fake, api, _) = await startScreen();
+      await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      final applied = await api.setBrightness(60);
+
+      expect(applied, 60);
+      expect(fake.brightness, 60);
+      expect((await api.status()).brightness, 60);
+    });
+
+    test('الشاشة بتحصر السطوع بين ١٠ و١٠٠', () async {
+      final (_, fake, api, _) = await startScreen();
+      await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      expect(await api.setBrightness(5), kMinBrightness);
+      expect(await api.setBrightness(300), kMaxBrightness);
+      expect(fake.brightness, kMaxBrightness);
+      expect((await api.status()).brightness, kMaxBrightness);
+    });
+
+    test('طلب سطوع من غير رقم بيرجع 400 برسالة عربي', () async {
+      final (_, fake, api, port) = await startScreen();
+      await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      final (status, body) = await _call(
+        port,
+        'POST',
+        '/api/v1/brightness',
+        token: 'manager-1000',
+        body: const {'percent': 'عالي'},
+      );
+
+      expect(status, 400);
+      expect(body['error'], contains('السطوع'));
+      expect(fake.brightness, kDefaultBrightness);
     });
   });
 

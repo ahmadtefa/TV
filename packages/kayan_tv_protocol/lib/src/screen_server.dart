@@ -33,6 +33,9 @@ abstract class ScreenServerDelegate {
 
   Future<void> setMode(PlayMode mode);
 
+  /// Sets the panel brightness; the screen keeps it across a power cut.
+  Future<void> setBrightness(int percent);
+
   /// Starts a live mirror: the screen answers the manager's WebRTC offer.
   Future<LiveAnswer> startLive(LiveRequest request);
 
@@ -212,6 +215,20 @@ class KayanScreenServer {
         await delegate.stopLive();
         broadcast(ScreenEvent(ScreenEvent.liveStopped));
         return await _json(request, 200, {'ok': true});
+      }
+      if (request.method == 'POST' && path == '/api/v1/brightness') {
+        final body = await _readJson(request);
+        final raw = body['percent'];
+        if (raw is! num) {
+          return await _json(request, 400, {
+            'error': 'السطوع لازم يكون رقم من ١٠ لـ ١٠٠. '
+                'إعادة إرسال الأمر بالنسبة المطلوبة.',
+          });
+        }
+        final percent = clampBrightness(raw.toInt());
+        await delegate.setBrightness(percent);
+        broadcast(ScreenEvent(ScreenEvent.status, delegate.status.toJson()));
+        return await _json(request, 200, {'ok': true, 'percent': percent});
       }
       if (request.method == 'POST' && path == '/api/v1/mode') {
         final body = await _readJson(request);

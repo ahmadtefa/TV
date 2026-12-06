@@ -6,7 +6,13 @@ import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 /// `tools/verify_screen.sh` can be exercised against localhost.
 class Fake implements ScreenServerDelegate {
   bool inKiosk = true;
+  int brightness = kDefaultBrightness;
   PlaylistManifest? stored;
+
+  @override
+  Future<void> setBrightness(int percent) async {
+    brightness = clampBrightness(percent);
+  }
 
   @override
   PlaylistManifest? get savedPlaylist => stored;
@@ -22,14 +28,15 @@ class Fake implements ScreenServerDelegate {
       id: 'fake-1', name: kDefaultScreenName, ip: '127.0.0.1', port: 47800);
 
   @override
-  ScreenStatus get status => const ScreenStatus(
+  ScreenStatus get status => ScreenStatus(
       mode: PlayMode.images,
       usbPresent: true,
       usbFreeBytes: 8000000000,
       usbTotalBytes: 16000000000,
       playing: true,
       nowTitle: 'اختبار',
-      revision: 1);
+      revision: 1,
+      brightness: brightness);
 
   @override
   Future<String?> pair({
