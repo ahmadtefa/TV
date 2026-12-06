@@ -28,6 +28,8 @@ class _ScreenPageState extends State<ScreenPage> {
   final TextEditingController _password = TextEditingController();
   bool _kioskOpen = false;
   bool _kioskError = false;
+  bool _peek = false;
+  Timer? _peekTimer;
 
   @override
   void initState() {
@@ -37,6 +39,7 @@ class _ScreenPageState extends State<ScreenPage> {
 
   @override
   void dispose() {
+    _peekTimer?.cancel();
     widget.service.removeListener(_refresh);
     _password.dispose();
     super.dispose();
@@ -58,6 +61,17 @@ class _ScreenPageState extends State<ScreenPage> {
     } else {
       setState(() => _kioskError = true);
     }
+  }
+
+  /// With the header hidden, a tap brings the diagnostics line back for ten
+  /// seconds so the discovery signal and the storage lines are still reachable.
+  void _peekDiagnostics() {
+    if (widget.service.display.headerVisible) return;
+    setState(() => _peek = true);
+    _peekTimer?.cancel();
+    _peekTimer = Timer(const Duration(seconds: 10), () {
+      if (mounted) setState(() => _peek = false);
+    });
   }
 
   void _openKiosk() {
@@ -103,6 +117,8 @@ class _ScreenPageState extends State<ScreenPage> {
     final view = ScreenView(
       storeName: service.brand.displayName,
       brandLogoPath: _brandLogo(service),
+      headerVisible: service.display.headerVisible,
+      showDiagnosticsPeek: _peek,
       mode: switch (manifest.mode) {
         PlayMode.images => ScreenMode.images,
         PlayMode.video => ScreenMode.videos,
@@ -149,6 +165,7 @@ class _ScreenPageState extends State<ScreenPage> {
       body: GestureDetector(
         // The kiosk exit window is the only input on the screen: a long press
         // anywhere opens it, and it needs the exit password.
+        onTap: _peekDiagnostics,
         onLongPress: _openKiosk,
         child: ReceptionScreen(
           view: view,

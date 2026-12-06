@@ -29,6 +29,8 @@ class ScreenView {
   const ScreenView({
     this.storeName = 'كيان',
     this.brandLogoPath,
+    this.headerVisible = true,
+    this.showDiagnosticsPeek = false,
     this.mode = ScreenMode.both,
     this.online = true,
     this.products = demoProducts,
@@ -70,6 +72,13 @@ class ScreenView {
   /// The company logo the manager sent, on the flash drive. Null keeps the
   /// logo that ships inside the app.
   final String? brandLogoPath;
+
+  /// The top bar and the status bar. False = the content fills the screen.
+  final bool headerVisible;
+
+  /// The diagnostics strip, shown for a few seconds after a tap when the
+  /// header is hidden so the signal and storage lines are never lost.
+  final bool showDiagnosticsPeek;
   final ScreenMode mode;
   final bool online;
   final List<ProductCard> products;
@@ -175,6 +184,8 @@ class ScreenView {
     List<String>? beaconLog,
     String? storeName,
     String? brandLogoPath,
+    bool? headerVisible,
+    bool? showDiagnosticsPeek,
     bool? tickerEnabled,
     String? tickerText,
     bool? tickerLeftToRight,
@@ -190,6 +201,8 @@ class ScreenView {
       ScreenView(
         storeName: storeName ?? this.storeName,
         brandLogoPath: brandLogoPath ?? this.brandLogoPath,
+        headerVisible: headerVisible ?? this.headerVisible,
+        showDiagnosticsPeek: showDiagnosticsPeek ?? this.showDiagnosticsPeek,
         mode: mode ?? this.mode,
         online: online ?? this.online,
         products: products ?? this.products,

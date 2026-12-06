@@ -55,6 +55,10 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   @override
   BrandConfig get brand => _settings.brand;
 
+  /// Header on or off.
+  @override
+  DisplayConfig get display => _settings.display;
+
   /// The logo file on the flash drive, when the manager sent one.
   File? get brandLogo => media.brandLogo(brand.logoFile);
 
@@ -275,6 +279,12 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   }
 
   @override
+  @override
+  Future<void> setDisplay(DisplayConfig display) async {
+    await _settings.saveDisplay(display);
+    notifyListeners();
+  }
+
   @override
   Future<void> setBrand(BrandConfig brand) async {
     await _settings.saveBrand(brand);

@@ -31,6 +31,10 @@ abstract class ScreenServerDelegate {
 
   Future<void> setTicker(TickerConfig ticker);
 
+  /// Header on or off.
+  DisplayConfig get display;
+  Future<void> setDisplay(DisplayConfig display);
+
   /// The company name and logo the screen shows.
   BrandConfig get brand;
   Future<void> setBrand(BrandConfig brand);
@@ -198,6 +202,17 @@ class KayanScreenServer {
           TickerConfig.fromJson(body, base: delegate.status.ticker),
         );
         return await _json(request, 200, {'ok': true});
+      }
+      if (path == '/api/v1/display') {
+        if (request.method == 'GET') {
+          return await _json(request, 200, delegate.display.toJson());
+        }
+        final body = await _readJson(request);
+        await delegate.setDisplay(
+          DisplayConfig.fromJson(body, base: delegate.display),
+        );
+        return await _json(
+            request, 200, {'ok': true, 'display': delegate.display.toJson()});
       }
       if (path == '/api/v1/brand') {
         if (request.method == 'GET') {

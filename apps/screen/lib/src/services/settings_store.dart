@@ -22,6 +22,7 @@ class SettingsStore {
   static const _kRevision = 'revision';
   static const _kBrightness = 'brightness';
   static const _kBrand = 'brand';
+  static const _kDisplay = 'display';
 
   String get deviceId {
     final existing = _prefs.getString(_kDeviceId);
@@ -85,6 +86,24 @@ class SettingsStore {
 
   Future<void> setBrightness(int percent) =>
       _prefs.setInt(_kBrightness, clampBrightness(percent));
+
+  /// Header on or off, kept across a power cut.
+  DisplayConfig get display {
+    final raw = _prefs.getString(_kDisplay);
+    if (raw == null || raw.isEmpty) return const DisplayConfig();
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return DisplayConfig.fromJson(decoded.cast<String, Object?>());
+      }
+    } on FormatException {
+      // Fall through to the default: header shown.
+    }
+    return const DisplayConfig();
+  }
+
+  Future<void> saveDisplay(DisplayConfig display) =>
+      _prefs.setString(_kDisplay, jsonEncode(display.toJson()));
 
   /// The company name and logo the manager set, kept across a power cut.
   BrandConfig get brand {

@@ -49,13 +49,15 @@ class ReceptionScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TopBar(storeName: view.storeName, logoPath: view.brandLogoPath),
-            _StatusBar(
-              online: view.online,
-              note: view.storageNote,
-              summary: view.volumeSummary,
-              beacon: view.beaconLine,
-            ),
+            if (view.headerVisible) ...[
+              _TopBar(storeName: view.storeName, logoPath: view.brandLogoPath),
+              _StatusBar(
+                online: view.online,
+                note: view.storageNote,
+                summary: view.volumeSummary,
+                beacon: view.beaconLine,
+              ),
+            ],
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
@@ -73,6 +75,18 @@ class ReceptionScreen extends StatelessWidget {
                   if (view.receiving) _ReceivingOverlay(progress: view.receiveProgress),
                   if (view.hasProblem)
                     _ProblemOverlay(title: view.problemTitle, fix: view.problemFix),
+                  if (view.showDiagnosticsPeek && !view.headerVisible)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      child: _DiagnosticsPeek(
+                        beacon: view.beaconLine,
+                        volumes: view.volumeSummary,
+                        address: view.ipLine,
+                        pin: view.pin,
+                      ),
+                    ),
                   if (showTicker && view.tickerFloating)
                     Positioned.fill(child: _floatingTicker(view)),
                   if (view.kioskExit)
@@ -1070,6 +1084,56 @@ class _PairingStrip extends StatelessWidget {
                 ScreenView.pairingHint,
                 style: KayanDesign.style(22, color: KayanDesign.tertiary),
               ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// A strip that drops over the content for a few seconds when the header is
+/// hidden, so the discovery line, the storage count, the address and the
+/// pairing code stay reachable on a full-screen display.
+class _DiagnosticsPeek extends StatelessWidget {
+  const _DiagnosticsPeek({
+    required this.beacon,
+    required this.volumes,
+    required this.address,
+    required this.pin,
+  });
+
+  final String beacon;
+  final String volumes;
+  final String address;
+  final String pin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: KayanDesign.bar.withValues(alpha: 0.92),
+        padding: const EdgeInsets.symmetric(
+          horizontal: KayanDesign.sideMargin,
+          vertical: 10,
+        ),
+        child: Row(
+          children: [
+            Text(
+              beacon,
+              style: KayanDesign.style(22, color: KayanDesign.panel),
+            ),
+            const SizedBox(width: 20),
+            Text(
+              volumes,
+              style: KayanDesign.style(22, color: KayanDesign.panel),
+            ),
+            const Spacer(),
+            Text(
+              '${ScreenView.addressLabel}: ${address.isEmpty ? '—' : address}',
+              style: KayanDesign.style(22, color: KayanDesign.panel),
+              textDirection: TextDirection.ltr,
+            ),
+            const SizedBox(width: 20),
+            Text(
+              '${ScreenView.pairingTitle}: ${pin.isEmpty ? '—' : pin}',
+              style: KayanDesign.style(22, color: KayanDesign.panel),
             ),
           ],
         ),

@@ -87,6 +87,14 @@ class _FakeDelegate implements ScreenServerDelegate {
   @override
   Future<void> setTicker(TickerConfig ticker) async {}
 
+  DisplayConfig _display = const DisplayConfig();
+
+  @override
+  DisplayConfig get display => _display;
+
+  @override
+  Future<void> setDisplay(DisplayConfig display) async => _display = display;
+
   BrandConfig _brand = const BrandConfig();
 
   @override

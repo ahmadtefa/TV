@@ -115,6 +115,19 @@ void main() {
     });
   });
 
+  group('DisplayConfig', () {
+    test('the header is on unless the manager turns it off', () {
+      expect(const DisplayConfig().headerVisible, isTrue);
+      final hidden = DisplayConfig.fromJson({'headerVisible': false});
+      expect(hidden.headerVisible, isFalse);
+    });
+
+    test('a partial update keeps the header setting', () {
+      const base = DisplayConfig(headerVisible: false);
+      expect(DisplayConfig.fromJson({}, base: base).headerVisible, isFalse);
+    });
+  });
+
   group('BrandConfig', () {
     test('defaults to the name the app ships with', () {
       const brand = BrandConfig();

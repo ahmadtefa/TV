@@ -118,6 +118,15 @@ void main() {
       tickerFontSize: 32,
     ),
     '19-brand-name': both.copyWith(storeName: 'شركة النور للتجارة'),
+    // ملء الشاشة: الشريط العلوي وشريط الحالة مخفيين، والمحتوى واخد المكان كله.
+    '20-header-hidden': both.copyWith(headerVisible: false),
+    // وضغطة على الشاشة بترجّع سطر التشخيص والكود 10 ثواني.
+    '21-header-hidden-peek': both.copyWith(
+      headerVisible: false,
+      showDiagnosticsPeek: true,
+      pin: '482913',
+      ipLine: '192.168.1.24:47800',
+    ),
     // Long names: nothing is cut and nothing turns into «...».
     '13-long-names': both.copyWith(
       products: const [

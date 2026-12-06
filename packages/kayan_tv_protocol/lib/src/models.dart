@@ -603,6 +603,30 @@ class LiveAnswer {
 }
 
 /// The full state the display app sends to the screen.
+/// What the screen shows around the content.
+class DisplayConfig {
+  const DisplayConfig({this.headerVisible = true});
+
+  /// The top bar (company logo and name) and the status bar. Hidden means the
+  /// content fills the whole screen, which is what "ملء الشاشة" asks for.
+  final bool headerVisible;
+
+  Map<String, Object?> toJson() => {'headerVisible': headerVisible};
+
+  factory DisplayConfig.fromJson(Map<String, Object?> json,
+      {DisplayConfig? base}) {
+    final current = base ?? const DisplayConfig();
+    return DisplayConfig(
+      headerVisible: json.containsKey('headerVisible')
+          ? (json['headerVisible'] as bool? ?? current.headerVisible)
+          : current.headerVisible,
+    );
+  }
+
+  DisplayConfig copyWith({bool? headerVisible}) =>
+      DisplayConfig(headerVisible: headerVisible ?? this.headerVisible);
+}
+
 /// The company name and logo shown on the screen. The manager program changes
 /// them at any time and the screen keeps them across a power cut.
 class BrandConfig {
