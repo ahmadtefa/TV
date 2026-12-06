@@ -48,29 +48,16 @@ jobs:
           name: kayan-screen-apk
           path: apps/screen/build/app/outputs/flutter-apk/app-release.apk
 
-  display:
-    name: برنامج العرض (ويندوز)
-    runs-on: windows-latest
+  ref-client:
+    name: العميل المرجعي
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: dart-lang/setup-dart@v1
         with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
+          sdk: stable
       - name: تحليل
-        working-directory: apps/display
+        working-directory: tools/ref_client
         run: |
-          flutter pub get
-          flutter analyze
-      - name: بناء
-        working-directory: apps/display
-        run: flutter build windows --release
-      - name: ضغط
-        shell: pwsh
-        run: |
-          Compress-Archive -Path apps/display/build/windows/x64/runner/Release/* -DestinationPath kayan-display.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kayan-display-windows
-          path: kayan-display.zip
+          dart pub get
+          dart analyze

@@ -5,12 +5,14 @@
 | المجلد | إيه ده |
 |---|---|
 | `apps/screen` | تطبيق أندرويد للشاشة (كشك، أفقي، RTL، اسم «كيان») |
-| `apps/display` | برنامج العرض على ويندوز (ترتيب الملفات، المدد، القوالب، الإرسال) |
+| `tools/ref_client` | عميل مرجعي سطري للاختبار (اكتشاف، ربط، إرسال مجلد، استدعاء، متابعة الأحداث) |
 | `packages/kayan_tv_protocol` | البروتوكول المشترك: النماذج، الاكتشاف UDP، عميل وسيرفر الشاشة |
 | `docs/protocol.md` | عقد الاتصال بين الشاشة وبرنامج العرض وبرنامج المدير |
 
-برنامج المدير نفسه في مستودع `ahmadtefa/Assistant`، وبيستخدم نفس
-`docs/protocol.md` (اكتشاف، ربط PIN، `info`/`status`/`call`/`answer`، `/ws`).
+برنامج المدير في مستودع `ahmadtefa/Assistant`، وبيقود نفس البروتوكول.
+تاب «العرض» (ترتيب الملفات، المدد، القوالب، الإرسال) بقى جوّه برنامج المدير
+على ويندوز، مش برنامج مستقل — النموذج الأولي بتاعه موجود في تاريخ المستودع
+عند الكوميت `f1cc6f2` لو احتاجوه.
 
 ## البناء
 
@@ -21,8 +23,8 @@ cd packages/kayan_tv_protocol && dart pub get && dart test
 # الشاشة
 cd apps/screen && flutter pub get && flutter build apk --release
 
-# برنامج العرض
-cd apps/display && flutter pub get && flutter build windows --release
+# العميل المرجعي
+cd tools/ref_client && dart pub get && dart analyze
 ```
 
 الـCI بيبني الاتنين ويرفع الـAPK والـzip كـartifacts.

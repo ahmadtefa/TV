@@ -1,0 +1,12 @@
+name: kayan_tv_ref_client
+description: عميل مرجعي سطري للشاشة — بيستخدم نفس البروتوكول اللي برنامج المدير وبرنامج العرض بيستخدموه.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  kayan_tv_protocol:
+    path: ../../packages/kayan_tv_protocol
+  args: ^2.5.0
