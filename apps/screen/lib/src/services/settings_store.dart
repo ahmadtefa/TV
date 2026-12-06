@@ -21,6 +21,7 @@ class SettingsStore {
   static const _kManifest = 'manifest';
   static const _kRevision = 'revision';
   static const _kBrightness = 'brightness';
+  static const _kBrand = 'brand';
 
   String get deviceId {
     final existing = _prefs.getString(_kDeviceId);
@@ -84,6 +85,24 @@ class SettingsStore {
 
   Future<void> setBrightness(int percent) =>
       _prefs.setInt(_kBrightness, clampBrightness(percent));
+
+  /// The company name and logo the manager set, kept across a power cut.
+  BrandConfig get brand {
+    final raw = _prefs.getString(_kBrand);
+    if (raw == null || raw.isEmpty) return const BrandConfig();
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return BrandConfig.fromJson(decoded.cast<String, Object?>());
+      }
+    } on FormatException {
+      // Fall through to the default brand.
+    }
+    return const BrandConfig();
+  }
+
+  Future<void> saveBrand(BrandConfig brand) =>
+      _prefs.setString(_kBrand, jsonEncode(brand.toJson()));
 
   /// The last playlist, so the screen keeps working after a restart.
   PlaylistManifest get manifest {

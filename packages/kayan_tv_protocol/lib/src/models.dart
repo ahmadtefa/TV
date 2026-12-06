@@ -170,8 +170,39 @@ class MediaItem {
 }
 
 /// The scrolling announcements bar at the bottom of the screen.
+/// Which way the ticker text travels.
+enum TickerDirection {
+  /// Right to left, the reading direction of Arabic. The default.
+  rtl,
+
+  /// Left to right.
+  ltr;
+
+  static TickerDirection fromJson(Object? value) =>
+      value == 'ltr' ? TickerDirection.ltr : TickerDirection.rtl;
+
+  String get json => name;
+}
+
+/// The scrolling line at the bottom of the screen.
+///
+/// Every field after [speed] is optional on the wire so an older manager
+/// program that sends only `enabled`, `text` and `speed` keeps working: the
+/// screen fills the rest from what it already has.
 class TickerConfig {
-  const TickerConfig({this.enabled = true, this.text = '', this.speed = 60});
+  const TickerConfig({
+    this.enabled = true,
+    this.text = '',
+    this.speed = 60,
+    this.direction = TickerDirection.rtl,
+    this.background = defaultBackground,
+    this.color = defaultColor,
+    this.fontFamily = defaultFontFamily,
+    this.fontSize = defaultFontSize,
+    this.x = 0,
+    this.y = 1,
+    this.width = 1,
+  });
 
   final bool enabled;
   final String text;
@@ -179,19 +210,160 @@ class TickerConfig {
   /// Scroll speed in logical pixels per second.
   final int speed;
 
+  /// Right to left (default) or left to right.
+  final TickerDirection direction;
+
+  /// `#RRGGBB`, `#AARRGGBB`, or `transparent` for no bar at all. A
+  /// transparent ticker floats over the pictures and videos instead of taking
+  /// its own strip, and its text carries a soft shadow so it stays readable on
+  /// a light photo.
+  final String background;
+
+  /// Text colour as `#RRGGBB`.
+  final String color;
+
+  /// One of [fontFamilies]; `system` uses the device font.
+  final String fontFamily;
+
+  /// Text size in logical pixels, 18 to 60.
+  final int fontSize;
+
+  /// Where the ticker sits, as fractions of the screen: [x] is the left edge
+  /// (0 = left, 1 = right), [y] is the top edge, and [width] is how much of
+  /// the screen it spans. The defaults are the full-width bar at the bottom,
+  /// which is what the screen showed before the manager could move it.
+  final double x;
+  final double y;
+  final double width;
+
+  static const String defaultBackground = '#333333';
+  static const String defaultColor = '#FFFFFF';
+  static const String defaultFontFamily = 'Tajawal';
+  static const int defaultFontSize = 30;
+
+  static const String transparent = 'transparent';
+
+  /// The fonts that ship inside the screen app.
+  static const List<String> fontFamilies = [
+    'Tajawal',
+    'Almarai',
+    'NotoSansArabic',
+    'system',
+  ];
+
   static const List<String> separators = ['•'];
+
+  static const int minSpeed = 10;
+  static const int maxSpeed = 400;
+
+  /// Smallest ticker width, as a fraction of the screen.
+  static const double minWidth = 0.05;
+  static const int minFontSize = 18;
+  static const int maxFontSize = 60;
+
+  /// True when the manager asked for no bar behind the text.
+  bool get transparentBackground {
+    final value = background.trim().toLowerCase();
+    return value.isEmpty || value == transparent || value == 'none';
+  }
 
   Map<String, Object?> toJson() => {
         'enabled': enabled,
         'text': text,
         'speed': speed,
+        'direction': direction.json,
+        'background': background,
+        'color': color,
+        'fontFamily': fontFamily,
+        'fontSize': fontSize,
+        'x': x,
+        'y': y,
+        'width': width,
       };
 
-  factory TickerConfig.fromJson(Map<String, Object?> json) => TickerConfig(
-        enabled: json['enabled'] as bool? ?? false,
-        text: json['text'] as String? ?? '',
-        speed: (json['speed'] as num?)?.toInt() ?? 60,
+  /// True when the ticker keeps the old full-width strip at the bottom of the
+  /// screen instead of floating over the content at a chosen place.
+  bool get isBottomBar => width >= 0.999 && y >= 0.999;
+
+  /// Reads a ticker from the wire. Keys that are absent keep the value from
+  /// [base], so a client can send `{"enabled": true, "text": "..."}` and the
+  /// colours and font the manager set earlier survive.
+  factory TickerConfig.fromJson(
+    Map<String, Object?> json, {
+    TickerConfig? base,
+  }) {
+    final current = base ?? const TickerConfig(enabled: false);
+    final speed = (json['speed'] as num?)?.toInt() ?? current.speed;
+    final fontSize = (json['fontSize'] as num?)?.toInt() ?? current.fontSize;
+    final width =
+        ((json['width'] as num?)?.toDouble() ?? current.width).clamp(minWidth, 1.0);
+    final x = ((json['x'] as num?)?.toDouble() ?? current.x)
+        .clamp(0.0, 1.0 - width)
+        .toDouble();
+    final y = ((json['y'] as num?)?.toDouble() ?? current.y).clamp(0.0, 1.0).toDouble();
+    final family = (json['fontFamily'] as String?) ?? current.fontFamily;
+    return TickerConfig(
+      enabled: json.containsKey('enabled')
+          ? (json['enabled'] as bool? ?? current.enabled)
+          : current.enabled,
+      text: (json['text'] as String?) ?? current.text,
+      speed: speed.clamp(minSpeed, maxSpeed),
+      direction: json.containsKey('direction')
+          ? TickerDirection.fromJson(json['direction'])
+          : current.direction,
+      background: _validBackground(
+        (json['background'] as String?) ?? current.background,
+      ),
+      color: _validColor((json['color'] as String?) ?? current.color),
+      fontFamily:
+          fontFamilies.contains(family) ? family : defaultFontFamily,
+      fontSize: fontSize.clamp(minFontSize, maxFontSize),
+      x: x,
+      y: y,
+      width: width,
+    );
+  }
+
+  TickerConfig copyWith({
+    bool? enabled,
+    String? text,
+    int? speed,
+    TickerDirection? direction,
+    String? background,
+    String? color,
+    String? fontFamily,
+    int? fontSize,
+    double? x,
+    double? y,
+    double? width,
+  }) =>
+      TickerConfig(
+        enabled: enabled ?? this.enabled,
+        text: text ?? this.text,
+        speed: speed ?? this.speed,
+        direction: direction ?? this.direction,
+        background: background ?? this.background,
+        color: color ?? this.color,
+        fontFamily: fontFamily ?? this.fontFamily,
+        fontSize: fontSize ?? this.fontSize,
+        x: x ?? this.x,
+        y: y ?? this.y,
+        width: width ?? this.width,
       );
+
+  static final RegExp _hex = RegExp(r'^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$');
+
+  static String _validBackground(String value) {
+    final trimmed = value.trim();
+    final lower = trimmed.toLowerCase();
+    if (lower == transparent || lower == 'none') return transparent;
+    return _hex.hasMatch(trimmed) ? trimmed : defaultBackground;
+  }
+
+  static String _validColor(String value) {
+    final trimmed = value.trim();
+    return _hex.hasMatch(trimmed) ? trimmed : defaultColor;
+  }
 
   /// Splits the raw text into lines for the marquee. Accepts `|` or newlines.
   List<String> get lines => text
@@ -431,6 +603,43 @@ class LiveAnswer {
 }
 
 /// The full state the display app sends to the screen.
+/// The company name and logo shown on the screen. The manager program changes
+/// them at any time and the screen keeps them across a power cut.
+class BrandConfig {
+  const BrandConfig({this.name = 'كيان', this.logoFile = ''});
+
+  /// The name in the top bar. Empty keeps the default.
+  final String name;
+
+  /// The logo image on the flash drive under `brand/`, or empty to keep the
+  /// logo that ships inside the app.
+  final String logoFile;
+
+  static const String defaultName = 'كيان';
+
+  bool get hasLogo => logoFile.trim().isNotEmpty;
+
+  String get displayName => name.trim().isEmpty ? defaultName : name.trim();
+
+  Map<String, Object?> toJson() => {'name': name, 'logoFile': logoFile};
+
+  /// Absent keys keep the value from [base], so a client can send only the
+  /// name and leave the logo alone.
+  factory BrandConfig.fromJson(Map<String, Object?> json, {BrandConfig? base}) {
+    final current = base ?? const BrandConfig();
+    final logo = (json['logoFile'] as String?) ?? current.logoFile;
+    return BrandConfig(
+      name: (json['name'] as String?) ?? current.name,
+      logoFile: logo.contains('/') ? current.logoFile : logo,
+    );
+  }
+
+  BrandConfig copyWith({String? name, String? logoFile}) => BrandConfig(
+        name: name ?? this.name,
+        logoFile: logoFile ?? this.logoFile,
+      );
+}
+
 class PlaylistManifest {
   const PlaylistManifest({
     required this.playlistId,

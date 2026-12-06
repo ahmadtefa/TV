@@ -28,6 +28,7 @@ class VideoCard {
 class ScreenView {
   const ScreenView({
     this.storeName = 'كيان',
+    this.brandLogoPath,
     this.mode = ScreenMode.both,
     this.online = true,
     this.products = demoProducts,
@@ -36,6 +37,15 @@ class ScreenView {
     this.videoProgress = 0.42,
     this.tickerEnabled = true,
     this.tickerText = demoTicker,
+    this.tickerLeftToRight = false,
+    this.tickerBackground = '#333333',
+    this.tickerColor = '#FFFFFF',
+    this.tickerFontFamily = 'Tajawal',
+    this.tickerFontSize = 30,
+    this.tickerSpeed = 60,
+    this.tickerX = 0,
+    this.tickerY = 1,
+    this.tickerWidth = 1,
     this.callActive = false,
     this.receiving = false,
     this.receiveProgress = 0.45,
@@ -56,6 +66,10 @@ class ScreenView {
   });
 
   final String storeName;
+
+  /// The company logo the manager sent, on the flash drive. Null keeps the
+  /// logo that ships inside the app.
+  final String? brandLogoPath;
   final ScreenMode mode;
   final bool online;
   final List<ProductCard> products;
@@ -64,6 +78,33 @@ class ScreenView {
   final double videoProgress;
   final bool tickerEnabled;
   final String tickerText;
+
+  /// Left to right instead of the Arabic right to left.
+  final bool tickerLeftToRight;
+
+  /// `#RRGGBB` or `transparent` for a ticker that floats over the content.
+  final String tickerBackground;
+  final String tickerColor;
+  final String tickerFontFamily;
+  final int tickerFontSize;
+
+  /// Logical pixels per second.
+  final int tickerSpeed;
+
+  /// Where the ticker sits, as fractions of the screen, and how wide it is.
+  final double tickerX;
+  final double tickerY;
+  final double tickerWidth;
+
+  /// True when the manager asked for no bar behind the ticker text.
+  bool get tickerTransparent {
+    final value = tickerBackground.trim().toLowerCase();
+    return value.isEmpty || value == 'transparent' || value == 'none';
+  }
+
+  /// True when the ticker floats at a chosen place instead of keeping the
+  /// full-width strip at the bottom of the screen.
+  bool get tickerFloating => !(tickerWidth >= 0.999 && tickerY >= 0.999);
   final bool callActive;
   final bool receiving;
   final double receiveProgress;
@@ -132,17 +173,40 @@ class ScreenView {
     List<String>? diagnostics,
     String? beaconLine,
     List<String>? beaconLog,
+    String? storeName,
+    String? brandLogoPath,
+    bool? tickerEnabled,
+    String? tickerText,
+    bool? tickerLeftToRight,
+    String? tickerBackground,
+    String? tickerColor,
+    String? tickerFontFamily,
+    int? tickerFontSize,
+    int? tickerSpeed,
+    double? tickerX,
+    double? tickerY,
+    double? tickerWidth,
   }) =>
       ScreenView(
-        storeName: storeName,
+        storeName: storeName ?? this.storeName,
+        brandLogoPath: brandLogoPath ?? this.brandLogoPath,
         mode: mode ?? this.mode,
         online: online ?? this.online,
         products: products ?? this.products,
         videos: videos ?? this.videos,
         nowVideo: nowVideo,
         videoProgress: videoProgress,
-        tickerEnabled: tickerEnabled,
-        tickerText: tickerText,
+        tickerEnabled: tickerEnabled ?? this.tickerEnabled,
+        tickerText: tickerText ?? this.tickerText,
+        tickerLeftToRight: tickerLeftToRight ?? this.tickerLeftToRight,
+        tickerBackground: tickerBackground ?? this.tickerBackground,
+        tickerColor: tickerColor ?? this.tickerColor,
+        tickerFontFamily: tickerFontFamily ?? this.tickerFontFamily,
+        tickerFontSize: tickerFontSize ?? this.tickerFontSize,
+        tickerSpeed: tickerSpeed ?? this.tickerSpeed,
+        tickerX: tickerX ?? this.tickerX,
+        tickerY: tickerY ?? this.tickerY,
+        tickerWidth: tickerWidth ?? this.tickerWidth,
         callActive: callActive ?? this.callActive,
         receiving: receiving ?? this.receiving,
         receiveProgress: receiveProgress,

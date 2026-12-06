@@ -49,7 +49,7 @@ class ReceptionScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _TopBar(),
+            _TopBar(storeName: view.storeName, logoPath: view.brandLogoPath),
             _StatusBar(
               online: view.online,
               note: view.storageNote,
@@ -73,6 +73,8 @@ class ReceptionScreen extends StatelessWidget {
                   if (view.receiving) _ReceivingOverlay(progress: view.receiveProgress),
                   if (view.hasProblem)
                     _ProblemOverlay(title: view.problemTitle, fix: view.problemFix),
+                  if (showTicker && view.tickerFloating)
+                    Positioned.fill(child: _floatingTicker(view)),
                   if (view.kioskExit)
                     _KioskExitWindow(
                       passwordField: passwordField,
@@ -89,15 +91,58 @@ class ReceptionScreen extends StatelessWidget {
             ),
             if (view.showPairing)
               _PairingStrip(pin: view.pin, address: view.ipLine),
-            if (showTicker) _Ticker(text: view.tickerText),
+            if (showTicker && !view.tickerFloating) _ticker(view),
           ],
         ),
       ),
     );
   }
 
+  /// The ticker as the manager configured it: direction, colours, font, size,
+  /// speed and place.
+  Widget _ticker(ScreenView view) => _Ticker(
+        text: view.tickerText,
+        leftToRight: view.tickerLeftToRight,
+        background: view.tickerBackground,
+        color: view.tickerColor,
+        fontFamily: view.tickerFontFamily,
+        fontSize: view.tickerFontSize,
+        speed: view.tickerSpeed,
+        transparent: view.tickerTransparent,
+      );
+
+  /// The ticker at a chosen place on the screen, for a manager that moved it
+  /// off the bottom strip. Fractions of the screen become pixels here, and the
+  /// box is kept inside the screen whatever the size or orientation.
+  Widget _floatingTicker(ScreenView view) => LayoutBuilder(
+        builder: (context, constraints) {
+          final height = view.tickerFontSize * 2.2 > KayanDesign.tickerHeight
+              ? view.tickerFontSize * 2.2
+              : KayanDesign.tickerHeight;
+          final width = constraints.maxWidth * view.tickerWidth;
+          final left = (constraints.maxWidth * view.tickerX)
+              .clamp(0.0, constraints.maxWidth - width);
+          final top = view.tickerY >= 0.999
+              ? constraints.maxHeight - height
+              : (constraints.maxHeight * view.tickerY)
+                  .clamp(0.0, constraints.maxHeight - height);
+          return Stack(
+            children: [
+              Positioned(
+                left: left,
+                top: top,
+                width: width,
+                child: _ticker(view),
+              ),
+            ],
+          );
+        },
+      );
+
   Widget _body() {
-    if (view.startup) return const _Startup();
+    if (view.startup) {
+      return _Startup(logoPath: view.brandLogoPath, storeName: view.storeName);
+    }
     if (view.empty) return _EmptyContent(mode: view.mode);
     switch (view.mode) {
       case ScreenMode.both:
@@ -129,7 +174,10 @@ class ReceptionScreen extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar();
+  const _TopBar({this.storeName = 'كيان', this.logoPath});
+
+  final String storeName;
+  final String? logoPath;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -141,11 +189,25 @@ class _TopBar extends StatelessWidget {
             // The Kayan lockup (mark + word) in place of the store name; the
             // "Integrated Solutions" line of the full logo is too small to read
             // from across the room, so the short lockup is used here.
-            Image.asset(
-              'assets/brand/kayan-wordmark.png',
-              height: 54,
-              fit: BoxFit.contain,
-            ),
+            // The logo the manager sent when there is one, otherwise the
+            // lockup that ships inside the app.
+            if (logoPath != null)
+              Image.file(
+                File(logoPath!),
+                height: 54,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stack) => Image.asset(
+                  'assets/brand/kayan-wordmark.png',
+                  height: 54,
+                  fit: BoxFit.contain,
+                ),
+              )
+            else
+              Image.asset(
+                'assets/brand/kayan-wordmark.png',
+                height: 54,
+                fit: BoxFit.contain,
+              ),
             const Spacer(),
             Text(ScreenView.screenName, style: KayanDesign.screenName),
           ],
@@ -524,9 +586,34 @@ class _NextList extends StatelessWidget {
 }
 
 class _Ticker extends StatefulWidget {
-  const _Ticker({required this.text});
+  const _Ticker({
+    required this.text,
+    this.leftToRight = false,
+    this.background = '#333333',
+    this.color = '#FFFFFF',
+    this.fontFamily = 'Tajawal',
+    this.fontSize = 30,
+    this.speed = 60,
+    this.transparent = false,
+  });
 
   final String text;
+
+  /// Left to right instead of the Arabic right to left.
+  final bool leftToRight;
+
+  /// `#RRGGBB` behind the text, ignored when [transparent].
+  final String background;
+  final String color;
+  final String fontFamily;
+  final int fontSize;
+
+  /// Logical pixels per second, straight from the manager program.
+  final int speed;
+
+  /// No bar behind the text: it floats over the pictures and videos and
+  /// carries a soft shadow so it stays readable on a light photo.
+  final bool transparent;
 
   @override
   State<_Ticker> createState() => _TickerState();
@@ -536,7 +623,25 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(seconds: 20),
-  )..repeat();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_Ticker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new text or speed starts the line again from its first position.
+    if (oldWidget.text != widget.text || oldWidget.speed != widget.speed) {
+      _controller
+        ..stop()
+        ..value = 0
+        ..repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -545,47 +650,96 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: KayanDesign.tickerHeight,
-        color: KayanDesign.bar,
-        padding: const EdgeInsets.symmetric(horizontal: KayanDesign.sideMargin),
-        child: Row(
-          children: [
-            Text(ScreenView.tickerLabel, style: KayanDesign.tickerLabel),
+  Widget build(BuildContext context) {
+    final base = KayanDesign.style(
+      widget.fontSize.toDouble(),
+      color: KayanDesign.colorFrom(widget.color, fallback: KayanDesign.panel),
+      family: widget.fontFamily == 'system' ? null : widget.fontFamily,
+    );
+    final style = widget.transparent
+        ? base.copyWith(
+            // Two shadows: a tight one that draws the letter edge and a wide
+            // soft one that lifts the text off a light photo.
+            shadows: const [
+              Shadow(
+                color: Color(0xE6000000),
+                blurRadius: 3,
+                offset: Offset(0, 1),
+              ),
+              Shadow(
+                color: Color(0xB3000000),
+                blurRadius: 14,
+                offset: Offset(0, 2),
+              ),
+            ],
+          )
+        : base;
+    final height = widget.fontSize * 2.2 > KayanDesign.tickerHeight
+        ? widget.fontSize * 2.2
+        : KayanDesign.tickerHeight;
+    return Container(
+      height: height,
+      color: widget.transparent
+          ? null
+          : KayanDesign.colorFrom(widget.background),
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.transparent ? 16 : KayanDesign.sideMargin,
+      ),
+      child: Row(
+        children: [
+          if (!widget.transparent) ...[
+            Text(
+              ScreenView.tickerLabel,
+              style: KayanDesign.tickerLabel.copyWith(color: style.color),
+            ),
             const SizedBox(width: 20),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return ClipRect(
-                    child: AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, child) {
-                        // Starts fully visible at the right edge and walks
-                        // out to the left, then repeats.
-                        final offset =
-                            -_controller.value * constraints.maxWidth * 2;
-                        return Transform.translate(
-                          offset: Offset(offset, 0),
-                          child: child,
-                        );
-                      },
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          widget.text,
-                          style: KayanDesign.ticker,
-                          maxLines: 1,
-                          softWrap: false,
-                        ),
+          ],
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final travel = constraints.maxWidth * 2;
+                final duration = Duration(
+                  milliseconds: (travel / widget.speed * 1000)
+                      .round()
+                      .clamp(1000, 600000),
+                );
+                if (_controller.duration != duration) {
+                  _controller.duration = duration;
+                }
+                return ClipRect(
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, child) {
+                      // Right to left starts at the right edge and walks out;
+                      // left to right starts off the left edge and comes in.
+                      final offset = widget.leftToRight
+                          ? _controller.value * travel
+                          : -_controller.value * travel;
+                      return Transform.translate(
+                        offset: Offset(offset, 0),
+                        child: child,
+                      );
+                    },
+                    child: Align(
+                      alignment: widget.leftToRight
+                          ? Alignment.centerLeft
+                          : Alignment.centerRight,
+                      child: Text(
+                        widget.text,
+                        style: style,
+                        maxLines: 1,
+                        softWrap: false,
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CallOverlay extends StatelessWidget {
@@ -672,20 +826,35 @@ class _ProblemOverlay extends StatelessWidget {
 }
 
 class _Startup extends StatelessWidget {
-  const _Startup();
+  const _Startup({this.logoPath, this.storeName = 'كيان'});
+
+  final String? logoPath;
+  final String storeName;
 
   @override
   Widget build(BuildContext context) => Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           // The full logo, tagline included: there is room for it here.
-          Image.asset(
-            'assets/brand/kayan-logo.png',
-            height: 190,
-            fit: BoxFit.contain,
-          ),
+          if (logoPath != null)
+            Image.file(
+              File(logoPath!),
+              height: 190,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stack) => Image.asset(
+                'assets/brand/kayan-logo.png',
+                height: 190,
+                fit: BoxFit.contain,
+              ),
+            )
+          else
+            Image.asset(
+              'assets/brand/kayan-logo.png',
+              height: 190,
+              fit: BoxFit.contain,
+            ),
           const SizedBox(height: 12),
-          Text(ScreenView.screenName, style: KayanDesign.style(44)),
+          Text(storeName, style: KayanDesign.style(44)),
           const SizedBox(height: 48),
           _ProgressBar(width: 520),
           const SizedBox(height: 20),

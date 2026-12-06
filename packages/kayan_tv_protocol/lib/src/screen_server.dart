@@ -31,6 +31,13 @@ abstract class ScreenServerDelegate {
 
   Future<void> setTicker(TickerConfig ticker);
 
+  /// The company name and logo the screen shows.
+  BrandConfig get brand;
+  Future<void> setBrand(BrandConfig brand);
+
+  /// Stores a logo image the manager sent, under the name it is referenced by.
+  Future<void> saveBrandLogo(String name, Stream<List<int>> data);
+
   Future<void> setMode(PlayMode mode);
 
   /// Sets the panel brightness; the screen keeps it across a power cut.
@@ -187,8 +194,30 @@ class KayanScreenServer {
       }
       if (request.method == 'POST' && path == '/api/v1/ticker') {
         final body = await _readJson(request);
-        await delegate.setTicker(TickerConfig.fromJson(body));
+        await delegate.setTicker(
+          TickerConfig.fromJson(body, base: delegate.status.ticker),
+        );
         return await _json(request, 200, {'ok': true});
+      }
+      if (path == '/api/v1/brand') {
+        if (request.method == 'GET') {
+          return await _json(request, 200, delegate.brand.toJson());
+        }
+        final body = await _readJson(request);
+        await delegate.setBrand(
+          BrandConfig.fromJson(body, base: delegate.brand),
+        );
+        return await _json(
+            request, 200, {'ok': true, 'brand': delegate.brand.toJson()});
+      }
+      if (request.method == 'POST' && path == '/api/v1/brand/logo') {
+        final file = request.uri.queryParameters['file'] ?? 'brand-logo.png';
+        if (file.contains('/') || file.trim().isEmpty) {
+          return await _json(request, 400, {'error': 'اسم ملف غير صالح'});
+        }
+        await delegate.saveBrandLogo(file, request);
+        await delegate.setBrand(delegate.brand.copyWith(logoFile: file));
+        return await _json(request, 200, {'ok': true, 'logoFile': file});
       }
       if (request.method == 'POST' && path == '/api/v1/live/start') {
         if (_clientKind(request) != 'manager') {

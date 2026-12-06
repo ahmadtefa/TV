@@ -8,6 +8,18 @@ class KayanDesign {
 
   static const Color ink = Color(0xFF111111);
   static const Color bar = Color(0xFF333333);
+
+  /// Reads `#RRGGBB` or `#AARRGGBB` from the manager program, falling back to
+  /// [fallback] for anything that is not a colour.
+  static Color colorFrom(String hex, {Color fallback = bar}) {
+    final value = hex.trim();
+    if (!value.startsWith('#')) return fallback;
+    final digits = value.substring(1);
+    if (digits.length != 6 && digits.length != 8) return fallback;
+    final parsed = int.tryParse(digits, radix: 16);
+    if (parsed == null) return fallback;
+    return Color(digits.length == 6 ? 0xFF000000 | parsed : parsed);
+  }
   static const Color panel = Color(0xFFF3F3F3);
   static const Color edge = Color(0xFFDCDCDC);
   static const Color edgeDark = Color(0xFFBBBBBB);
@@ -34,6 +46,7 @@ class KayanDesign {
     int weight = 400,
     Color color = ink,
     double height = 1.35,
+    String? family,
   }) =>
       TextStyle(
         fontFamily: font,

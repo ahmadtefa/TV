@@ -51,6 +51,13 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   /// True once any office program has paired with this screen.
   bool get hasPairing => _settings.tokens.isNotEmpty;
 
+  /// The company name and logo shown on the screen.
+  @override
+  BrandConfig get brand => _settings.brand;
+
+  /// The logo file on the flash drive, when the manager sent one.
+  File? get brandLogo => media.brandLogo(brand.logoFile);
+
   DiscoveryBeacon? get beacon => _beacon;
 
   /// One status-bar line proving the screen is sending its discovery signal,
@@ -115,7 +122,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     }
 
     final saved = _settings.manifest;
-    if (saved.playlistId.isNotEmpty && media.usbPresent) {
+    if (saved.playlistId.isNotEmpty) {
       try {
         await playback.applyManifest(saved);
       } on Object catch (error) {
@@ -265,6 +272,19 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   Future<void> answerHere() async {
     if (_call == null) return;
     await endCall(answeredBy: 'screen');
+  }
+
+  @override
+  @override
+  Future<void> setBrand(BrandConfig brand) async {
+    await _settings.saveBrand(brand);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> saveBrandLogo(String name, Stream<List<int>> data) async {
+    await media.saveBrandLogo(name, data);
+    notifyListeners();
   }
 
   @override

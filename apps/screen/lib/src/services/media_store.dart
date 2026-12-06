@@ -88,6 +88,34 @@ class MediaStore extends ChangeNotifier {
   Directory? get mediaDir => _root == null ? null : Directory('$_root/media');
   Directory? get incomingDir => _root == null ? null : Directory('$_root/incoming');
 
+  /// Where the company logo the manager sends lives. It sits outside `media/`
+  /// so applying a playlist never deletes it.
+  Directory? get brandDir => _root == null ? null : Directory('$_root/brand');
+
+  /// The logo file the manager sent, or null when the screen keeps the logo
+  /// that ships inside the app.
+  File? brandLogo(String file) {
+    if (file.trim().isEmpty) return null;
+    final dir = brandDir;
+    if (dir == null) return null;
+    return File('${dir.path}/$file');
+  }
+
+  /// Saves a logo image the manager sent and returns its file name.
+  Future<String> saveBrandLogo(String name, Stream<List<int>> data) async {
+    final dir = brandDir;
+    if (dir == null) throw StateError('الفلاشة مش راكبة');
+    await dir.create(recursive: true);
+    final file = File('${dir.path}/$name');
+    final sink = file.openWrite();
+    try {
+      await sink.addStream(data);
+    } finally {
+      await sink.close();
+    }
+    return name;
+  }
+
   /// Picks the flash drive: a removable volume with room on it, largest free
   /// space first. Falls back to the first volume that accepts writes.
   Future<void> refresh() async {

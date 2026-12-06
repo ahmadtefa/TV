@@ -101,7 +101,8 @@ class _ScreenPageState extends State<ScreenPage> {
     final (problemTitle, problemFix) = _problem(service);
 
     final view = ScreenView(
-      storeName: 'كيان',
+      storeName: service.brand.displayName,
+      brandLogoPath: _brandLogo(service),
       mode: switch (manifest.mode) {
         PlayMode.images => ScreenMode.images,
         PlayMode.video => ScreenMode.videos,
@@ -115,6 +116,15 @@ class _ScreenPageState extends State<ScreenPage> {
       tickerEnabled:
           manifest.ticker.enabled && manifest.ticker.text.trim().isNotEmpty,
       tickerText: manifest.ticker.text,
+      tickerLeftToRight: manifest.ticker.direction == TickerDirection.ltr,
+      tickerBackground: manifest.ticker.background,
+      tickerColor: manifest.ticker.color,
+      tickerFontFamily: manifest.ticker.fontFamily,
+      tickerFontSize: manifest.ticker.fontSize,
+      tickerSpeed: manifest.ticker.speed,
+      tickerX: manifest.ticker.x,
+      tickerY: manifest.ticker.y,
+      tickerWidth: manifest.ticker.width,
       callActive: service.call != null,
       startup: !service.started,
       empty: manifest.playlistId.isEmpty,
@@ -165,6 +175,13 @@ class _ScreenPageState extends State<ScreenPage> {
         ),
       ),
     );
+  }
+
+  /// The logo file the manager sent, when it is on the flash drive.
+  String? _brandLogo(ScreenService service) {
+    final file = service.brandLogo;
+    if (file == null) return null;
+    return file.path;
   }
 
   /// The full path of a media file on the flash drive, when it is there.

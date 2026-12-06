@@ -89,6 +89,35 @@ void main() {
       beaconLine: 'ببعت إشارة على 47801 · 192.168.1.24 · 148 إشارة · آخر واحدة 17:34:52',
       volumeSummary: 'شايفة 2 مكان تخزين',
     ),
+    // التيكر كما يظبطه المدير: اتجاه، ألوان، خط، حجم، سرعة، ومكان.
+    '15-ticker-ltr-light': both.copyWith(
+      tickerLeftToRight: true,
+      tickerBackground: '#FFFFFF',
+      tickerColor: '#111111',
+    ),
+    '16-ticker-colors': both.copyWith(
+      tickerBackground: '#2755F3',
+      tickerColor: '#FFD400',
+      tickerFontFamily: 'Almarai',
+      tickerFontSize: 40,
+      tickerSpeed: 120,
+    ),
+    // بدون خلفية: الكلام بيتحرك فوق المحتوى نفسه وبيكون له ظل.
+    '17-ticker-transparent': both.copyWith(
+      tickerBackground: 'transparent',
+      tickerColor: '#FFFFFF',
+      tickerFontSize: 36,
+    ),
+    // مكان مخصص: مش شريط سفلي.
+    '18-ticker-floating': both.copyWith(
+      tickerX: 0.52,
+      tickerY: 0.08,
+      tickerWidth: 0.44,
+      tickerBackground: '#111111',
+      tickerColor: '#FFFFFF',
+      tickerFontSize: 32,
+    ),
+    '19-brand-name': both.copyWith(storeName: 'شركة النور للتجارة'),
     // Long names: nothing is cut and nothing turns into «...».
     '13-long-names': both.copyWith(
       products: const [

@@ -276,6 +276,55 @@ GET /ws   (Upgrade)   Authorization: Bearer <token>   أو   /ws?token=<token>
 
 ```
 POST /api/v1/ticker   {"enabled": true, "text": "عروض الأسبوع", "speed": 60}
+
+التيكر الكامل (كل الحقول اختيارية، والناقص بيفضل زي ما هو):
+
+```json
+{
+  "enabled": true,
+  "text": "عروض الأسبوع | خصم 20% على الأرز",
+  "speed": 60,
+  "direction": "rtl",
+  "background": "#333333",
+  "color": "#FFFFFF",
+  "fontFamily": "Tajawal",
+  "fontSize": 30,
+  "x": 0,
+  "y": 1,
+  "width": 1
+}
+```
+
+| الحقل | القيم | الافتراضي | المعنى |
+| --- | --- | --- | --- |
+| `enabled` | true/false | false | الشريط ظاهر ولا لأ |
+| `text` | نص، `|` أو سطر جديد = فاصل | — | الكلام |
+| `speed` | 10–400 | 60 | بكسل منطقي في الثانية |
+| `direction` | `rtl` / `ltr` | `rtl` | يمين→شمال أو شمال→يمين |
+| `background` | `#RRGGBB` أو `transparent` | `#333333` | لون الشريط، أو بدون شريط خالص |
+| `color` | `#RRGGBB` | `#FFFFFF` | لون الكلام |
+| `fontFamily` | `Tajawal` / `Almarai` / `NotoSansArabic` / `system` | `Tajawal` | الخط |
+| `fontSize` | 18–60 | 30 | حجم الخط |
+| `x` | 0–1 | 0 | الحد الأيسر كنسبة من عرض الشاشة |
+| `y` | 0–1 | 1 | الحد الأعلى كنسبة من ارتفاع الشاشة (1 = ملزوق في الآخر) |
+| `width` | 0.05–1 | 1 | عرض التيكر كنسبة من عرض الشاشة |
+
+- `background: "transparent"` = الكلام بيتحرك فوق الصور/الفيديو نفسه، وبيكون له
+  ظل خفيف علشان يبان على الصور الفاتحة.
+- `x + width` بيتقص ليطول جوه الشاشة، والشاشات الرأسية والأفقية الاتنين شغالين
+  لأن كل القيم نسب.
+
+### اسم الشركة واللوجو
+
+```
+GET  /api/v1/brand                      → {"name": "كيان", "logoFile": ""}
+POST /api/v1/brand                      {"name": "شركة النور", "logoFile": "logo.png"}
+POST /api/v1/brand/logo?file=logo.png   (جسم الطلب = بايتات الصورة)
+```
+
+`logoFile` فاضي = اللوجو المدمج في التطبيق. اللوجو بيتخزن في مجلد `brand/` على
+الفلاشة (مش `media/`) علشان تطبيق قائمة عرض جديدة ما يمسحهوش. الاسم واللوجو
+بيتخزّنوا محلياً وبيفضلوا بعد قطع الكهرباء.
 POST /api/v1/mode     {"mode": "images"}
 POST /api/v1/brightness   {"percent": 60}
 ```

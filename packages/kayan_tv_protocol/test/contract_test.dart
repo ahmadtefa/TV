@@ -88,6 +88,19 @@ class _FakeScreen implements ScreenServerDelegate {
   @override
   Future<void> setTicker(TickerConfig ticker) async {}
 
+  BrandConfig _brand = const BrandConfig();
+
+  @override
+  BrandConfig get brand => _brand;
+
+  @override
+  Future<void> setBrand(BrandConfig brand) async => _brand = brand;
+
+  @override
+  Future<void> saveBrandLogo(String name, Stream<List<int>> data) async {
+    await data.drain<void>();
+  }
+
   @override
   Future<void> setMode(PlayMode mode) async {}
 
