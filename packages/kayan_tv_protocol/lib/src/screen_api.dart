@@ -169,6 +169,35 @@ class ScreenApi {
     _decode(response);
   }
 
+  /// Starts a live mirror on the screen. [offer] is the WebRTC SDP offer.
+  Future<LiveAnswer> startLive({
+    required String sessionId,
+    required Map<String, Object?> offer,
+    String title = '',
+    String from = '',
+  }) async {
+    final response = await _client
+        .post(
+          _uri('/api/v1/live/start'),
+          headers: _headers,
+          body: jsonEncode(LiveRequest(
+            sessionId: sessionId,
+            title: title,
+            offer: offer,
+            from: from,
+          ).toJson()),
+        )
+        .timeout(const Duration(seconds: 20));
+    return LiveAnswer.fromJson(_decode(response));
+  }
+
+  Future<void> stopLive() async {
+    final response = await _client
+        .post(_uri('/api/v1/live/stop'), headers: _headers, body: '{}')
+        .timeout(const Duration(seconds: 10));
+    _decode(response);
+  }
+
   /// Leaves kiosk mode. The screen only accepts this from the manager app.
   Future<void> exitKiosk() async {
     final response = await _client

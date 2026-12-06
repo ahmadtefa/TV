@@ -76,6 +76,19 @@ class _FakeDelegate implements ScreenServerDelegate {
   Future<void> setMode(PlayMode mode) async {}
 
   bool kioskLeft = false;
+  LiveRequest? live;
+
+  @override
+  Future<LiveAnswer> startLive(LiveRequest request) async {
+    live = request;
+    return LiveAnswer(
+      sessionId: request.sessionId,
+      answer: const {'type': 'answer', 'sdp': 'v=0 test'},
+    );
+  }
+
+  @override
+  Future<void> stopLive() async => live = null;
 
   @override
   Future<void> exitKiosk() async => kioskLeft = true;

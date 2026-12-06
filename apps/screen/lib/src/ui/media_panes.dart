@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:video_player/video_player.dart';
 
+import '../services/live_service.dart';
 import '../services/media_store.dart';
 import '../services/playback.dart';
 import '../theme.dart';
@@ -110,14 +112,39 @@ class _ImageTile extends StatelessWidget {
 
 /// The video pane: keeps playing the next video by itself.
 class VideoPane extends StatelessWidget {
-  const VideoPane({super.key, required this.playback});
+  const VideoPane({super.key, required this.playback, this.live});
 
   final PlaybackController playback;
+  final LiveService? live;
 
   @override
   Widget build(BuildContext context) {
     final controller = playback.videoController;
     final item = playback.currentVideo;
+    final liveService = live;
+    if (liveService != null && liveService.active) {
+      return _Pane(
+        title: 'بث حي',
+        accent: KayanColors.danger,
+        trailing: _Badge(
+          text: liveService.from.isEmpty ? 'من جهاز المدير' : liveService.from,
+        ),
+        child: Container(
+          margin: const EdgeInsets.all(12),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: const Color(0xFF060B14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: liveService.renderer == null
+              ? const _Empty(text: 'بجهّز البث…')
+              : RTCVideoView(
+                  liveService.renderer!,
+                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+                ),
+        ),
+      );
+    }
     return _Pane(
       title: 'الفيديو',
       accent: KayanColors.gold,

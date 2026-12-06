@@ -33,6 +33,12 @@ abstract class ScreenServerDelegate {
 
   Future<void> setMode(PlayMode mode);
 
+  /// Starts a live mirror: the screen answers the manager's WebRTC offer.
+  Future<LiveAnswer> startLive(LiveRequest request);
+
+  /// Ends the live mirror and goes back to the normal playlist.
+  Future<void> stopLive();
+
   /// Leaves kiosk mode. Only the manager app may ask for this, after it has
   /// checked its own password; the screen obeys without asking.
   Future<void> exitKiosk();
@@ -140,6 +146,32 @@ class KayanScreenServer {
       if (request.method == 'POST' && path == '/api/v1/ticker') {
         final body = await _readJson(request);
         await delegate.setTicker(TickerConfig.fromJson(body));
+        return await _json(request, 200, {'ok': true});
+      }
+      if (request.method == 'POST' && path == '/api/v1/live/start') {
+        if (_clientKind(request) != 'manager') {
+          return await _json(
+              request, 403, {'error': 'البث الحي من برنامج المدير بس'});
+        }
+        final body = await _readJson(request);
+        final answer = await delegate.startLive(LiveRequest.fromJson(body));
+        if (answer.accepted) {
+          broadcast(ScreenEvent(ScreenEvent.liveStarted, {
+            'sessionId': answer.sessionId,
+            'title': body['title'] as String? ?? '',
+            'from': body['from'] as String? ?? '',
+          }));
+        }
+        return await _json(
+            request, answer.accepted ? 200 : 409, answer.toJson());
+      }
+      if (request.method == 'POST' && path == '/api/v1/live/stop') {
+        if (_clientKind(request) != 'manager') {
+          return await _json(
+              request, 403, {'error': 'البث الحي من برنامج المدير بس'});
+        }
+        await delegate.stopLive();
+        broadcast(ScreenEvent(ScreenEvent.liveStopped));
         return await _json(request, 200, {'ok': true});
       }
       if (request.method == 'POST' && path == '/api/v1/kiosk/exit') {

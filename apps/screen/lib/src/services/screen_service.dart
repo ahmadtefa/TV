@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 import 'device_channel.dart';
+import 'live_service.dart';
 import 'media_store.dart';
 import 'playback.dart';
 import 'settings_store.dart';
@@ -18,6 +19,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   late final SettingsStore _settings;
   late final MediaStore media;
   late final PlaybackController playback;
+  late final LiveService live;
 
   KayanScreenServer? _server;
   DiscoveryBeacon? _beacon;
@@ -56,6 +58,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     media = MediaStore(_device);
     playback = PlaybackController(fileFor: media.fileFor);
     playback.addListener(_onPlaybackChanged);
+    live = LiveService(onEnded: (reason) => _endLive(reason));
+    live.addListener(_onPlaybackChanged);
 
     try {
       await media.refresh();
@@ -215,6 +219,32 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     notifyListeners();
   }
 
+  /// The manager started mirroring its screen or one of its windows.
+  @override
+  Future<LiveAnswer> startLive(LiveRequest request) async {
+    await playback.suspend();
+    final answer = await live.start(request);
+    if (!answer.accepted) {
+      await playback.resume();
+    }
+    notifyListeners();
+    return answer;
+  }
+
+  @override
+  Future<void> stopLive() async {
+    await _endLive('');
+  }
+
+  Future<void> _endLive(String reason) async {
+    await live.stop(reason: '');
+    await playback.resume();
+    if (reason.isNotEmpty) {
+      _bootError = reason;
+    }
+    notifyListeners();
+  }
+
   @override
   Future<void> exitKiosk() async {
     await _device.exitKiosk();
@@ -296,6 +326,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         callId: _call?.callId,
         revision: _settings.revision,
         ticker: playback.manifest.ticker,
+        liveTitle: live.title,
+        liveFrom: live.from,
         error: media.error.isNotEmpty ? media.error : playback.error,
       );
 
@@ -328,6 +360,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     if (server != null) unawaited(server.stop());
     playback.removeListener(_onPlaybackChanged);
     playback.dispose();
+    live.removeListener(_onPlaybackChanged);
+    live.dispose();
     media.dispose();
     super.dispose();
   }

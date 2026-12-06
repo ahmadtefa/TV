@@ -57,7 +57,7 @@ class _ScreenPageState extends State<ScreenPage> {
                     if (showVideo)
                       Expanded(
                         flex: showImages ? 3 : 1,
-                        child: VideoPane(playback: playback),
+                        child: VideoPane(playback: playback, live: service.live),
                       ),
                     if (showImages)
                       Expanded(

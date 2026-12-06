@@ -357,6 +357,79 @@ class LayoutSpec {
       );
 }
 
+/// A live mirror of the manager's screen or of one window, with its sound.
+///
+/// The manager offers a WebRTC peer connection; the screen answers it and
+/// shows the stream in the video part of the layout until it stops.
+class LiveRequest {
+  const LiveRequest({
+    required this.sessionId,
+    this.kind = 'webrtc',
+    this.title = '',
+    this.offer = const {},
+    this.from = '',
+  });
+
+  final String sessionId;
+
+  /// Only `webrtc` for now.
+  final String kind;
+  final String title;
+
+  /// SDP offer: `{"type": "offer", "sdp": "..."}`.
+  final Map<String, Object?> offer;
+
+  /// Who is streaming ("أ. أحمد القليتى").
+  final String from;
+
+  Map<String, Object?> toJson() => {
+        'sessionId': sessionId,
+        'kind': kind,
+        'title': title,
+        'offer': offer,
+        'from': from,
+      };
+
+  factory LiveRequest.fromJson(Map<String, Object?> json) => LiveRequest(
+        sessionId: json['sessionId'] as String? ?? '',
+        kind: json['kind'] as String? ?? 'webrtc',
+        title: json['title'] as String? ?? '',
+        offer: (json['offer'] as Map?)?.cast<String, Object?>() ?? const {},
+        from: json['from'] as String? ?? '',
+      );
+}
+
+/// The screen's answer to a live request.
+class LiveAnswer {
+  const LiveAnswer({
+    required this.sessionId,
+    this.answer = const {},
+    this.accepted = true,
+    this.error = '',
+  });
+
+  final String sessionId;
+
+  /// SDP answer: `{"type": "answer", "sdp": "..."}`.
+  final Map<String, Object?> answer;
+  final bool accepted;
+  final String error;
+
+  Map<String, Object?> toJson() => {
+        'sessionId': sessionId,
+        'accepted': accepted,
+        'answer': answer,
+        'error': error,
+      };
+
+  factory LiveAnswer.fromJson(Map<String, Object?> json) => LiveAnswer(
+        sessionId: json['sessionId'] as String? ?? '',
+        accepted: json['accepted'] as bool? ?? false,
+        answer: (json['answer'] as Map?)?.cast<String, Object?>() ?? const {},
+        error: json['error'] as String? ?? '',
+      );
+}
+
 /// The full state the display app sends to the screen.
 class PlaylistManifest {
   const PlaylistManifest({
@@ -487,6 +560,8 @@ class ScreenStatus {
     this.revision = 0,
     this.ticker = const TickerConfig(enabled: false),
     this.error = '',
+    this.liveTitle = '',
+    this.liveFrom = '',
     this.updatedAt,
   });
 
@@ -510,7 +585,13 @@ class ScreenStatus {
   final int revision;
   final TickerConfig ticker;
   final String error;
+
+  /// Set while a live mirror is playing.
+  final String liveTitle;
+  final String liveFrom;
   final DateTime? updatedAt;
+
+  bool get live => liveTitle.isNotEmpty || liveFrom.isNotEmpty;
 
   bool get spaceLow => usbTotalBytes > 0 && usbFreeBytes / usbTotalBytes < 0.1;
 
@@ -529,6 +610,8 @@ class ScreenStatus {
         'revision': revision,
         'ticker': ticker.toJson(),
         'error': error,
+        'liveTitle': liveTitle,
+        'liveFrom': liveFrom,
         'updatedAt': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
       };
 
@@ -680,6 +763,8 @@ class ScreenEvent {
   static const String callEnded = 'call.ended';
   static const String playlistApplied = 'playlist.applied';
   static const String usbChanged = 'usb.changed';
+  static const String liveStarted = 'live.started';
+  static const String liveStopped = 'live.stopped';
   static const String log = 'log';
 
   /// Payload keys sit at the top level next to `type`, so a client can read
