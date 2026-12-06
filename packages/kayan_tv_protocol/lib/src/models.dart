@@ -1,0 +1,644 @@
+import 'dart:convert';
+
+/// Version of the wire protocol. Bumped only on breaking changes.
+const int kProtocolVersion = 1;
+
+/// Default TCP port of the screen's HTTP + WebSocket server.
+const int kDefaultHttpPort = 47800;
+
+/// Default UDP port used for discovery broadcasts.
+const int kDefaultDiscoveryPort = 47801;
+
+/// Broadcast magic string that marks a packet as ours.
+const String kDiscoveryMagic = 'tv';
+
+/// Default on-screen name of the reception screen.
+const String kDefaultScreenName = 'شاشة السكرتيرة';
+
+/// What the screen shows: images only, video only, or both side by side.
+enum PlayMode {
+  images('images'),
+  video('video'),
+  both('both');
+
+  const PlayMode(this.wire);
+
+  /// Value used in JSON.
+  final String wire;
+
+  static PlayMode fromWire(String? value) => switch (value) {
+        'images' => PlayMode.images,
+        'video' => PlayMode.video,
+        _ => PlayMode.both,
+      };
+
+  /// Arabic label used in both apps.
+  String get labelAr => switch (this) {
+        PlayMode.images => 'صور',
+        PlayMode.video => 'فيديو',
+        PlayMode.both => 'الاتنين',
+      };
+}
+
+/// Kind of a media file.
+enum MediaKind {
+  image('image'),
+  video('video');
+
+  const MediaKind(this.wire);
+
+  final String wire;
+
+  static MediaKind fromWire(String? value) =>
+      value == 'video' ? MediaKind.video : MediaKind.image;
+}
+
+/// A device on the LAN (screen, display app, manager app, secretary app).
+class KayanDevice {
+  const KayanDevice({
+    required this.id,
+    required this.name,
+    this.role = 'screen',
+    this.protocol = kProtocolVersion,
+    this.version = '',
+    this.ip = '',
+    this.port = kDefaultHttpPort,
+    this.model = '',
+  });
+
+  final String id;
+  final String name;
+  final String role;
+  final int protocol;
+  final String version;
+  final String ip;
+  final int port;
+  final String model;
+
+  bool get isScreen => role == 'screen';
+
+  Uri get baseUri => Uri.parse('http://$ip:$port');
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'role': role,
+        'protocol': protocol,
+        'version': version,
+        'ip': ip,
+        'port': port,
+        'model': model,
+      };
+
+  factory KayanDevice.fromJson(Map<String, Object?> json) => KayanDevice(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        role: json['role'] as String? ?? 'screen',
+        protocol: (json['protocol'] as num?)?.toInt() ?? 0,
+        version: json['version'] as String? ?? '',
+        ip: json['ip'] as String? ?? '',
+        port: (json['port'] as num?)?.toInt() ?? kDefaultHttpPort,
+        model: json['model'] as String? ?? '',
+      );
+
+  KayanDevice copyWith({
+    String? ip,
+    int? port,
+    String? name,
+    String? version,
+  }) =>
+      KayanDevice(
+        id: id,
+        name: name ?? this.name,
+        role: role,
+        protocol: protocol,
+        version: version ?? this.version,
+        ip: ip ?? this.ip,
+        port: port ?? this.port,
+        model: model,
+      );
+
+  @override
+  String toString() => 'KayanDevice($name, $ip:$port)';
+}
+
+/// One media file in a playlist, as stored on the screen's USB flash drive.
+class MediaItem {
+  const MediaItem({
+    required this.file,
+    required this.kind,
+    this.title = '',
+    this.durationMs = 5000,
+    this.bytes = 0,
+  });
+
+  /// File name inside the screen's media folder. Never a path.
+  final String file;
+  final MediaKind kind;
+
+  /// Title shown in the display app and in the screen's "next" line.
+  final String title;
+
+  /// How long an image stays on screen, in milliseconds. Videos use their
+  /// own length.
+  final int durationMs;
+  final int bytes;
+
+  Map<String, Object?> toJson() => {
+        'file': file,
+        'kind': kind.wire,
+        'title': title,
+        'durationMs': durationMs,
+        'bytes': bytes,
+      };
+
+  factory MediaItem.fromJson(Map<String, Object?> json) => MediaItem(
+        file: json['file'] as String? ?? '',
+        kind: MediaKind.fromWire(json['kind'] as String?),
+        title: json['title'] as String? ?? '',
+        durationMs: (json['durationMs'] as num?)?.toInt() ?? 5000,
+        bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+      );
+
+  MediaItem copyWith({String? title, int? durationMs}) => MediaItem(
+        file: file,
+        kind: kind,
+        title: title ?? this.title,
+        durationMs: durationMs ?? this.durationMs,
+        bytes: bytes,
+      );
+}
+
+/// The scrolling announcements bar at the bottom of the screen.
+class TickerConfig {
+  const TickerConfig({this.enabled = true, this.text = '', this.speed = 60});
+
+  final bool enabled;
+  final String text;
+
+  /// Scroll speed in logical pixels per second.
+  final int speed;
+
+  static const List<String> separators = ['•'];
+
+  Map<String, Object?> toJson() => {
+        'enabled': enabled,
+        'text': text,
+        'speed': speed,
+      };
+
+  factory TickerConfig.fromJson(Map<String, Object?> json) => TickerConfig(
+        enabled: json['enabled'] as bool? ?? false,
+        text: json['text'] as String? ?? '',
+        speed: (json['speed'] as num?)?.toInt() ?? 60,
+      );
+
+  /// Splits the raw text into lines for the marquee. Accepts `|` or newlines.
+  List<String> get lines => text
+      .split(RegExp(r'[|\n]'))
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList(growable: false);
+}
+
+/// A row in the playback schedule ("جدول التشغيل").
+class ScheduleSlot {
+  const ScheduleSlot({
+    required this.id,
+    required this.label,
+    this.enabled = true,
+    this.start = '09:00',
+    this.end = '12:00',
+    this.mode,
+    this.days = const ['daily'],
+  });
+
+  final String id;
+  final String label;
+  final bool enabled;
+
+  /// `HH:mm` in the screen's local time.
+  final String start;
+
+  /// `HH:mm`. May be earlier than [start] for a slot that runs past midnight.
+  final String end;
+
+  /// Play mode for this slot, or null to keep the current one.
+  final PlayMode? mode;
+
+  /// `daily` or weekday keys: mon tue wed thu fri sat sun.
+  final List<String> days;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'label': label,
+        'enabled': enabled,
+        'start': start,
+        'end': end,
+        'mode': mode?.wire,
+        'days': days,
+      };
+
+  factory ScheduleSlot.fromJson(Map<String, Object?> json) => ScheduleSlot(
+        id: json['id'] as String? ?? '',
+        label: json['label'] as String? ?? '',
+        enabled: json['enabled'] as bool? ?? true,
+        start: json['start'] as String? ?? '09:00',
+        end: json['end'] as String? ?? '12:00',
+        mode: json['mode'] == null
+            ? null
+            : PlayMode.fromWire(json['mode'] as String?),
+        days:
+            (json['days'] as List<Object?>?)?.cast<String>() ?? const ['daily'],
+      );
+}
+
+/// Automatic power on/off schedule for the screen.
+class PowerSchedule {
+  const PowerSchedule({
+    this.enabled = false,
+    this.onTime = '08:30',
+    this.offTime = '23:00',
+    this.days = const ['daily'],
+  });
+
+  final bool enabled;
+  final String onTime;
+  final String offTime;
+  final List<String> days;
+
+  Map<String, Object?> toJson() => {
+        'enabled': enabled,
+        'onTime': onTime,
+        'offTime': offTime,
+        'days': days,
+      };
+
+  factory PowerSchedule.fromJson(Map<String, Object?> json) => PowerSchedule(
+        enabled: json['enabled'] as bool? ?? false,
+        onTime: json['onTime'] as String? ?? '08:30',
+        offTime: json['offTime'] as String? ?? '23:00',
+        days:
+            (json['days'] as List<Object?>?)?.cast<String>() ?? const ['daily'],
+      );
+}
+
+/// The full state the display app sends to the screen.
+class PlaylistManifest {
+  const PlaylistManifest({
+    required this.playlistId,
+    this.revision = 0,
+    this.mode = PlayMode.both,
+    this.images = const [],
+    this.videos = const [],
+    this.ticker = const TickerConfig(enabled: false),
+    this.schedule = const [],
+    this.power = const PowerSchedule(),
+    this.sentBy = '',
+    this.sentAt,
+  });
+
+  final String playlistId;
+  final int revision;
+  final PlayMode mode;
+  final List<MediaItem> images;
+  final List<MediaItem> videos;
+  final TickerConfig ticker;
+  final List<ScheduleSlot> schedule;
+  final PowerSchedule power;
+
+  /// Name of the person who sent it ("أحمد" / "السكرتيرة").
+  final String sentBy;
+  final DateTime? sentAt;
+
+  /// Every file the screen must keep on the flash drive.
+  List<MediaItem> get allItems => [...images, ...videos];
+
+  Map<String, Object?> toJson() => {
+        'playlistId': playlistId,
+        'revision': revision,
+        'mode': mode.wire,
+        'images': images.map((item) => item.toJson()).toList(),
+        'videos': videos.map((item) => item.toJson()).toList(),
+        'ticker': ticker.toJson(),
+        'schedule': schedule.map((slot) => slot.toJson()).toList(),
+        'power': power.toJson(),
+        'sentBy': sentBy,
+        'sentAt': sentAt?.toUtc().toIso8601String(),
+      };
+
+  factory PlaylistManifest.fromJson(Map<String, Object?> json) =>
+      PlaylistManifest(
+        playlistId: json['playlistId'] as String? ?? '',
+        revision: (json['revision'] as num?)?.toInt() ?? 0,
+        mode: PlayMode.fromWire(json['mode'] as String?),
+        images: (json['images'] as List<Object?>? ?? const [])
+            .map((e) => MediaItem.fromJson((e as Map).cast<String, Object?>()))
+            .toList(),
+        videos: (json['videos'] as List<Object?>? ?? const [])
+            .map((e) => MediaItem.fromJson((e as Map).cast<String, Object?>()))
+            .toList(),
+        ticker: json['ticker'] == null
+            ? const TickerConfig(enabled: false)
+            : TickerConfig.fromJson(
+                (json['ticker'] as Map).cast<String, Object?>(),
+              ),
+        schedule: (json['schedule'] as List<Object?>? ?? const [])
+            .map(
+              (e) => ScheduleSlot.fromJson((e as Map).cast<String, Object?>()),
+            )
+            .toList(),
+        power: json['power'] == null
+            ? const PowerSchedule()
+            : PowerSchedule.fromJson(
+                (json['power'] as Map).cast<String, Object?>(),
+              ),
+        sentBy: json['sentBy'] as String? ?? '',
+        sentAt: DateTime.tryParse(json['sentAt'] as String? ?? '')?.toLocal(),
+      );
+
+  PlaylistManifest copyWith({
+    int? revision,
+    PlayMode? mode,
+    List<MediaItem>? images,
+    List<MediaItem>? videos,
+    TickerConfig? ticker,
+    List<ScheduleSlot>? schedule,
+    PowerSchedule? power,
+  }) =>
+      PlaylistManifest(
+        playlistId: playlistId,
+        revision: revision ?? this.revision,
+        mode: mode ?? this.mode,
+        images: images ?? this.images,
+        videos: videos ?? this.videos,
+        ticker: ticker ?? this.ticker,
+        schedule: schedule ?? this.schedule,
+        power: power ?? this.power,
+        sentBy: sentBy,
+        sentAt: sentAt,
+      );
+
+  static const PlaylistManifest empty = PlaylistManifest(playlistId: '');
+}
+
+/// What the screen is doing right now.
+class ScreenStatus {
+  const ScreenStatus({
+    this.mode = PlayMode.both,
+    this.usbPresent = false,
+    this.usbFreeBytes = 0,
+    this.usbTotalBytes = 0,
+    this.playing = false,
+    this.paused = false,
+    this.nowTitle = '',
+    this.nowKind = MediaKind.image,
+    this.nextTitle = '',
+    this.progress = 0,
+    this.callId,
+    this.revision = 0,
+    this.ticker = const TickerConfig(enabled: false),
+    this.error = '',
+    this.updatedAt,
+  });
+
+  final PlayMode mode;
+  final bool usbPresent;
+  final int usbFreeBytes;
+  final int usbTotalBytes;
+  final bool playing;
+
+  /// True while a manager call is showing and playback is suspended.
+  final bool paused;
+  final String nowTitle;
+  final MediaKind nowKind;
+  final String nextTitle;
+
+  /// 0..1 through the current image or video.
+  final double progress;
+
+  /// Set while a call is ringing.
+  final String? callId;
+  final int revision;
+  final TickerConfig ticker;
+  final String error;
+  final DateTime? updatedAt;
+
+  bool get spaceLow => usbTotalBytes > 0 && usbFreeBytes / usbTotalBytes < 0.1;
+
+  Map<String, Object?> toJson() => {
+        'mode': mode.wire,
+        'usbPresent': usbPresent,
+        'usbFreeBytes': usbFreeBytes,
+        'usbTotalBytes': usbTotalBytes,
+        'playing': playing,
+        'paused': paused,
+        'nowTitle': nowTitle,
+        'nowKind': nowKind.wire,
+        'nextTitle': nextTitle,
+        'progress': progress,
+        'callId': callId,
+        'revision': revision,
+        'ticker': ticker.toJson(),
+        'error': error,
+        'updatedAt': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      };
+
+  factory ScreenStatus.fromJson(Map<String, Object?> json) => ScreenStatus(
+        mode: PlayMode.fromWire(json['mode'] as String?),
+        usbPresent: json['usbPresent'] as bool? ?? false,
+        usbFreeBytes: (json['usbFreeBytes'] as num?)?.toInt() ?? 0,
+        usbTotalBytes: (json['usbTotalBytes'] as num?)?.toInt() ?? 0,
+        playing: json['playing'] as bool? ?? false,
+        paused: json['paused'] as bool? ?? false,
+        nowTitle: json['nowTitle'] as String? ?? '',
+        nowKind: MediaKind.fromWire(json['nowKind'] as String?),
+        nextTitle: json['nextTitle'] as String? ?? '',
+        progress: (json['progress'] as num?)?.toDouble() ?? 0,
+        callId: json['callId'] as String?,
+        revision: (json['revision'] as num?)?.toInt() ?? 0,
+        ticker: json['ticker'] == null
+            ? const TickerConfig(enabled: false)
+            : TickerConfig.fromJson(
+                (json['ticker'] as Map).cast<String, Object?>(),
+              ),
+        error: json['error'] as String? ?? '',
+        updatedAt:
+            DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toLocal(),
+      );
+}
+
+/// A manager call ("المدير بيسأل على السكرتيرة").
+class CallRequest {
+  const CallRequest({
+    required this.callId,
+    required this.from,
+    this.role = 'المدير المسئول',
+    this.timeoutSec = 45,
+    this.answeredBy = '',
+    this.at,
+  });
+
+  final String callId;
+
+  /// Name shown on the screen and on the secretary app.
+  final String from;
+  final String role;
+
+  /// The screen resumes playback by itself after this long.
+  final int timeoutSec;
+
+  /// Filled once somebody answered: 'secretary', 'manager' or 'timeout'.
+  final String answeredBy;
+  final DateTime? at;
+
+  Map<String, Object?> toJson() => {
+        'callId': callId,
+        'from': from,
+        'role': role,
+        'timeoutSec': timeoutSec,
+        'at': (at ?? DateTime.now()).toUtc().toIso8601String(),
+      };
+
+  factory CallRequest.fromJson(Map<String, Object?> json) => CallRequest(
+        callId: json['callId'] as String? ?? '',
+        from: json['from'] as String? ?? '',
+        role: json['role'] as String? ?? 'المدير المسئول',
+        timeoutSec: (json['timeoutSec'] as num?)?.toInt() ?? 45,
+        at: DateTime.tryParse(json['at'] as String? ?? '')?.toLocal(),
+      );
+}
+
+/// Result of a push: what the screen actually applied.
+class PushResult {
+  const PushResult({
+    required this.revision,
+    this.appliedAt,
+    this.savedFiles = const [],
+    this.deletedFiles = const [],
+    this.freeBytes = 0,
+  });
+
+  final int revision;
+  final DateTime? appliedAt;
+  final List<String> savedFiles;
+  final List<String> deletedFiles;
+  final int freeBytes;
+
+  Map<String, Object?> toJson() => {
+        'revision': revision,
+        'appliedAt': (appliedAt ?? DateTime.now()).toUtc().toIso8601String(),
+        'savedFiles': savedFiles,
+        'deletedFiles': deletedFiles,
+        'freeBytes': freeBytes,
+      };
+
+  factory PushResult.fromJson(Map<String, Object?> json) => PushResult(
+        revision: (json['revision'] as num?)?.toInt() ?? 0,
+        appliedAt:
+            DateTime.tryParse(json['appliedAt'] as String? ?? '')?.toLocal(),
+        savedFiles:
+            (json['savedFiles'] as List<Object?>?)?.cast<String>() ?? const [],
+        deletedFiles:
+            (json['deletedFiles'] as List<Object?>?)?.cast<String>() ??
+                const [],
+        freeBytes: (json['freeBytes'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// One row in the display app's send log.
+class SendLogEntry {
+  const SendLogEntry({
+    required this.at,
+    required this.by,
+    required this.summary,
+    this.ok = true,
+    this.detail = '',
+  });
+
+  final DateTime at;
+  final String by;
+  final String summary;
+  final bool ok;
+  final String detail;
+
+  Map<String, Object?> toJson() => {
+        'at': at.toUtc().toIso8601String(),
+        'by': by,
+        'summary': summary,
+        'ok': ok,
+        'detail': detail,
+      };
+
+  factory SendLogEntry.fromJson(Map<String, Object?> json) => SendLogEntry(
+        at: DateTime.tryParse(json['at'] as String? ?? '')?.toLocal() ??
+            DateTime.now(),
+        by: json['by'] as String? ?? '',
+        summary: json['summary'] as String? ?? '',
+        ok: json['ok'] as bool? ?? true,
+        detail: json['detail'] as String? ?? '',
+      );
+}
+
+/// Live events pushed from the screen to every connected client.
+class ScreenEvent {
+  const ScreenEvent(this.type, [this.data = const {}]);
+
+  final String type;
+  final Map<String, Object?> data;
+
+  static const String status = 'status';
+  static const String callRinging = 'call.ringing';
+  static const String callEnded = 'call.ended';
+  static const String playlistApplied = 'playlist.applied';
+  static const String usbChanged = 'usb.changed';
+  static const String log = 'log';
+
+  /// Payload keys sit at the top level next to `type`, so a client can read
+  /// `event['call']` or the status fields directly.
+  Map<String, Object?> toJson() => {'type': type, ...data};
+
+  String encode() => jsonEncode(toJson());
+
+  factory ScreenEvent.fromJson(Map<String, Object?> json) => ScreenEvent(
+        json['type'] as String? ?? '',
+        (json['data'] as Map?)?.cast<String, Object?>() ?? const {},
+      );
+
+  static ScreenEvent? tryParse(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, Object?>) return ScreenEvent.fromJson(decoded);
+      if (decoded is Map) {
+        return ScreenEvent.fromJson(decoded.cast<String, Object?>());
+      }
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+}
+
+/// Raised when the screen answers with an error or is unreachable.
+class KayanProtocolException implements Exception {
+  KayanProtocolException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => 'KayanProtocolException($statusCode): $message';
+}
+
+/// Formats bytes for the status bars ("12.4 جيجا").
+String formatBytes(int bytes) {
+  const units = ['بايت', 'كيلو', 'ميجا', 'جيجا', 'تيرا'];
+  var value = bytes.toDouble();
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  final digits = value >= 100 || unit == 0 ? 0 : 1;
+  return '${value.toStringAsFixed(digits)} ${units[unit]}';
+}

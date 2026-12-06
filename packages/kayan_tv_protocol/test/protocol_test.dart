@@ -1,0 +1,201 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+import 'package:test/test.dart';
+
+class _FakeDelegate implements ScreenServerDelegate {
+  _FakeDelegate(this._device);
+
+  final KayanDevice _device;
+  PlaylistManifest? lastManifest;
+  final Map<String, List<int>> uploads = {};
+  CallRequest? ringing;
+  String? answeredBy;
+  int clients = 0;
+
+  @override
+  KayanDevice get device => _device;
+
+  @override
+  ScreenStatus get status => ScreenStatus(
+        mode: lastManifest?.mode ?? PlayMode.both,
+        usbPresent: true,
+        usbFreeBytes: 8000000000,
+        usbTotalBytes: 16000000000,
+        playing: ringing == null,
+        nowTitle: 'زيت ذرة',
+        revision: lastManifest?.revision ?? 0,
+      );
+
+  @override
+  Future<String?> pair({
+    required String pin,
+    required String client,
+    required String name,
+  }) async =>
+      pin == '123456' ? 'token-$client' : null;
+
+  @override
+  Future<void> receiveUpload(String file, Stream<List<int>> data) async {
+    uploads[file] = await data.expand((chunk) => chunk).toList();
+  }
+
+  @override
+  Future<PushResult> applyManifest(PlaylistManifest manifest) async {
+    lastManifest = manifest;
+    return PushResult(
+      revision: manifest.revision,
+      savedFiles: manifest.allItems.map((item) => item.file).toList(),
+      freeBytes: 7000000000,
+    );
+  }
+
+  @override
+  Future<CallRequest> ring(CallRequest request) async {
+    ringing = request;
+    return request;
+  }
+
+  @override
+  Future<void> answerCall(String callId, String by) async {
+    answeredBy = by;
+    ringing = null;
+  }
+
+  @override
+  Future<void> cancelCall(String callId) async {
+    ringing = null;
+  }
+
+  @override
+  Future<void> setTicker(TickerConfig ticker) async {}
+
+  @override
+  Future<void> setMode(PlayMode mode) async {}
+
+  @override
+  void clientConnectionChanged(int connectedClients) => clients = connectedClients;
+}
+
+void main() {
+  const device = KayanDevice(
+    id: 'screen-1',
+    name: kDefaultScreenName,
+    ip: '127.0.0.1',
+    port: 47911,
+  );
+
+  test('manifest survives a JSON round trip', () {
+    final manifest = PlaylistManifest(
+      playlistId: 'pl-1',
+      revision: 4,
+      mode: PlayMode.both,
+      images: const [
+        MediaItem(file: 'a.jpg', kind: MediaKind.image, title: 'زيت ذرة', durationMs: 5000),
+      ],
+      videos: const [
+        MediaItem(file: 'b.mp4', kind: MediaKind.video, title: 'جولة في المصنع'),
+      ],
+      ticker: const TickerConfig(enabled: true, text: 'عروض الأسبوع | شكراً لتعاملكم معنا'),
+      schedule: const [
+        ScheduleSlot(id: 's1', label: 'صور المنتجات', start: '09:00', end: '12:00'),
+      ],
+      sentBy: 'أحمد',
+    );
+
+    final decoded = PlaylistManifest.fromJson(
+      jsonDecode(jsonEncode(manifest.toJson())) as Map<String, Object?>,
+    );
+
+    expect(decoded.mode, PlayMode.both);
+    expect(decoded.images.single.title, 'زيت ذرة');
+    expect(decoded.videos.single.kind, MediaKind.video);
+    expect(decoded.ticker.lines, ['عروض الأسبوع', 'شكراً لتعاملكم معنا']);
+    expect(decoded.schedule.single.end, '12:00');
+    expect(decoded.sentBy, 'أحمد');
+  });
+
+  test('screen rejects a bad PIN and accepts the right one', () async {
+    final delegate = _FakeDelegate(device);
+    final server = KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(api.close);
+
+    final info = await api.info();
+    expect(info.name, kDefaultScreenName);
+
+    expect(
+      () => api.pair(pin: '000000', client: 'display', name: 'برنامج العرض'),
+      throwsA(isA<KayanProtocolException>()),
+    );
+
+    final token = await api.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
+    expect(token, 'token-display');
+
+    final status = await api.status();
+    expect(status.usbPresent, isTrue);
+    expect(status.nowTitle, 'زيت ذرة');
+  });
+
+  test('push uploads a file and applies the manifest', () async {
+    final delegate = _FakeDelegate(device);
+    final server = KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(api.close);
+    await api.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
+
+    final temp = await Directory.systemTemp.createTemp('kayan-test');
+    addTearDown(() => temp.delete(recursive: true));
+    final file = File('${temp.path}/a.jpg');
+    await file.writeAsBytes(List<int>.generate(1024, (index) => index % 256));
+
+    await api.uploadFile('a.jpg', file);
+    expect(delegate.uploads['a.jpg']?.length, 1024);
+
+    final result = await api.apply(
+      PlaylistManifest(
+        playlistId: 'pl-2',
+        revision: 5,
+        images: const [MediaItem(file: 'a.jpg', kind: MediaKind.image)],
+        sentBy: 'السكرتيرة',
+      ),
+    );
+    expect(result.revision, 5);
+    expect(delegate.lastManifest?.images.single.file, 'a.jpg');
+  });
+
+  test('manager call rings and the secretary answer resumes playback', () async {
+    final delegate = _FakeDelegate(device);
+    final server = KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(api.close);
+    await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    final events = <ScreenEvent>[];
+    final sub = api.events().listen(events.add);
+    addTearDown(sub.cancel);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    final call = await api.ring(
+      const CallRequest(callId: 'c-1', from: 'أ. أحمد القليتى', timeoutSec: 30),
+    );
+    expect(call.callId, 'c-1');
+
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(events.any((event) => event.type == ScreenEvent.callRinging), isTrue);
+
+    await api.answer('c-1', by: 'secretary');
+    expect(delegate.answeredBy, 'secretary');
+  });
+}
