@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  protocol:
+    name: بروتوكول واختبارات
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: تحليل واختبار
+        working-directory: packages/kayan_tv_protocol
+        run: |
+          dart pub get
+          dart analyze
+          dart test
+
+  screen:
+    name: تطبيق الشاشة (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: تحليل
+        working-directory: apps/screen
+        run: |
+          flutter pub get
+          flutter analyze
+      - name: بناء APK
+        working-directory: apps/screen
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kayan-screen-apk
+          path: apps/screen/build/app/outputs/flutter-apk/app-release.apk
+
+  display:
+    name: برنامج العرض (ويندوز)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: تحليل
+        working-directory: apps/display
+        run: |
+          flutter pub get
+          flutter analyze
+      - name: بناء
+        working-directory: apps/display
+        run: flutter build windows --release
+      - name: ضغط
+        shell: pwsh
+        run: |
+          Compress-Archive -Path apps/display/build/windows/x64/runner/Release/* -DestinationPath kayan-display.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kayan-display-windows
+          path: kayan-display.zip
