@@ -35,3 +35,8 @@ flutter:
           weight: 400
         - asset: assets/fonts/Almarai-Bold.ttf
           weight: 700
+    # Noto Sans Arabic — the identity font from spec 709 v2.3, one variable
+    # file covering every weight through font variations.
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic-Variable.ttf

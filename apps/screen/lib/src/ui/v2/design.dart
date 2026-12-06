@@ -1,0 +1,74 @@
+import 'package:flutter/widgets.dart';
+
+/// The identity from spec 709 v2.3, section 3: colours, sizes and the text
+/// styles the screen uses. Everything here is in logical pixels on a
+/// 1710 × 1080 screen watched from 3 to 5 metres.
+class KayanDesign {
+  const KayanDesign._();
+
+  static const Color ink = Color(0xFF111111);
+  static const Color bar = Color(0xFF333333);
+  static const Color panel = Color(0xFFF3F3F3);
+  static const Color edge = Color(0xFFDCDCDC);
+  static const Color edgeDark = Color(0xFFBBBBBB);
+  static const Color secondary = Color(0xFF555555);
+  static const Color tertiary = Color(0xFF888888);
+  static const Color red = Color(0xFFB3261E);
+  static const Color redFill = Color(0xFFFFF5F4);
+  static const Color redBar = Color(0xFFFDECEB);
+
+  static const String font = 'NotoSansArabic';
+
+  static const double screenWidth = 1710;
+  static const double screenHeight = 1080;
+  static const double topBarHeight = 88;
+  static const double statusBarHeight = 46;
+  static const double tickerHeight = 64;
+  static const double sideMargin = 32;
+  static const double bottomMargin = 26;
+
+  /// Noto Sans Arabic ships as one variable font, so a weight is a font
+  /// variation rather than a separate file.
+  static TextStyle style(
+    double size, {
+    int weight = 400,
+    Color color = ink,
+    double height = 1.35,
+  }) =>
+      TextStyle(
+        fontFamily: font,
+        fontSize: size,
+        height: height,
+        color: color,
+        fontVariations: [FontVariation('wght', weight.toDouble())],
+      );
+
+  /// Top bar: the store name at 46 bold on the right, the screen name at 34
+  /// on the left.
+  static TextStyle get storeName => style(46, weight: 700, color: panel);
+  static TextStyle get screenName => style(34, color: panel);
+  static TextStyle get panelTitle => style(36, weight: 700);
+  static TextStyle get productName => style(30);
+  static TextStyle get videoTitle => style(30, color: panel);
+  static TextStyle get nextList => style(28);
+  static TextStyle get body => style(30);
+  static TextStyle get small => style(26);
+  static TextStyle get ticker => style(30, color: panel);
+  static TextStyle get tickerLabel => style(26, weight: 700, color: panel);
+  static TextStyle get callWord => style(96, weight: 700, color: panel);
+  static TextStyle get callLine => style(30, color: panel);
+  static TextStyle get problem => style(28);
+  static TextStyle get button => style(30, weight: 700);
+
+  static BoxDecoration get card => BoxDecoration(
+        color: const Color(0xFFFFFFFF),
+        border: Border.all(color: edge),
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+      );
+
+  static BoxDecoration get problemBox => BoxDecoration(
+        color: redFill,
+        border: Border.all(color: red, width: 2),
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+      );
+}

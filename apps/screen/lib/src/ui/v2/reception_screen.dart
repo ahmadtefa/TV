@@ -1,0 +1,705 @@
+import 'package:flutter/widgets.dart';
+
+import 'design.dart';
+import 'screen_state.dart';
+
+/// The reception screen exactly as spec 709 v2.3 describes it: a top bar, a
+/// one-section status bar, the image and video panels, the ticker, and the
+/// overlay states (call, receiving, problems, startup, kiosk exit).
+///
+/// It is a pure widget: it takes a [ScreenView] and paints it. The live page
+/// feeds it from the screen service, and the golden tests feed it the twelve
+/// states from section 9.
+class ReceptionScreen extends StatelessWidget {
+  const ReceptionScreen({
+    super.key,
+    required this.view,
+    this.passwordField,
+    this.onKioskEnter,
+    this.onKioskCancel,
+  });
+
+  final ScreenView view;
+
+  /// The password input for the kiosk exit window; the golden tests pass a
+  /// static stand-in, the app passes a real field.
+  final Widget? passwordField;
+  final VoidCallback? onKioskEnter;
+  final VoidCallback? onKioskCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final showTicker = view.tickerEnabled &&
+        !view.callActive &&
+        !view.startup &&
+        !view.kioskExit &&
+        !view.receiving &&
+        !view.hasProblem;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ColoredBox(
+        color: const Color(0xFFFFFFFF),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TopBar(storeName: view.storeName),
+            _StatusBar(online: view.online),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      KayanDesign.sideMargin,
+                      24,
+                      KayanDesign.sideMargin,
+                      KayanDesign.bottomMargin,
+                    ),
+                    child: _body(),
+                  ),
+                  if (view.callActive) const _CallOverlay(),
+                  if (view.receiving) _ReceivingOverlay(progress: view.receiveProgress),
+                  if (view.hasProblem)
+                    _ProblemOverlay(title: view.problemTitle, fix: view.problemFix),
+                  if (view.kioskExit)
+                    _KioskExitWindow(
+                      passwordField: passwordField,
+                      error: view.kioskError,
+                      onEnter: onKioskEnter,
+                      onCancel: onKioskCancel,
+                    ),
+                ],
+              ),
+            ),
+            if (showTicker) _Ticker(text: view.tickerText),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body() {
+    if (view.startup) return _Startup(storeName: view.storeName);
+    if (view.empty) return _EmptyContent(mode: view.mode);
+    switch (view.mode) {
+      case ScreenMode.both:
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _ImagesPanel(
+                products: view.products.take(6).toList(),
+                columns: 3,
+              ),
+            ),
+            const SizedBox(width: 24),
+            Expanded(child: _VideosPanel(view: view, compact: true)),
+          ],
+        );
+      case ScreenMode.images:
+        return _ImagesPanel(products: view.products, columns: 4);
+      case ScreenMode.videos:
+        return _VideosPanel(view: view, compact: false);
+    }
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.storeName});
+
+  final String storeName;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: KayanDesign.topBarHeight,
+        color: KayanDesign.bar,
+        padding: const EdgeInsets.symmetric(horizontal: KayanDesign.sideMargin),
+        child: Row(
+          children: [
+            Text(storeName, style: KayanDesign.storeName),
+            const Spacer(),
+            Text(ScreenView.screenName, style: KayanDesign.screenName),
+          ],
+        ),
+      );
+}
+
+class _StatusBar extends StatelessWidget {
+  const _StatusBar({required this.online});
+
+  final bool online;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = online ? KayanDesign.secondary : KayanDesign.red;
+    return Container(
+      height: KayanDesign.statusBarHeight,
+      color: online ? KayanDesign.panel : KayanDesign.redBar,
+      padding: const EdgeInsets.symmetric(horizontal: KayanDesign.sideMargin),
+      child: Row(
+        children: [
+          Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: online ? KayanDesign.ink : KayanDesign.red,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            online ? ScreenView.onlineText : ScreenView.offlineText,
+            style: KayanDesign.style(26, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PanelFrame extends StatelessWidget {
+  const _PanelFrame({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: KayanDesign.card,
+        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: KayanDesign.panelTitle),
+            const SizedBox(height: 12),
+            Container(height: 1, color: KayanDesign.edge),
+            const SizedBox(height: 16),
+            Expanded(child: child),
+          ],
+        ),
+      );
+}
+
+class _ImagesPanel extends StatelessWidget {
+  const _ImagesPanel({required this.products, required this.columns});
+
+  final List<ProductCard> products;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) => _PanelFrame(
+        title: ScreenView.imagesPanelTitle,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final rows = (products.length / columns).ceil();
+            final items = products.take(columns * rows).toList();
+            return Column(
+              children: [
+                for (var row = 0; row < rows; row++) ...[
+                  if (row > 0) const SizedBox(height: 16),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (var column = 0; column < columns; column++) ...[
+                          if (column > 0) const SizedBox(width: 16),
+                          Expanded(
+                            child: row * columns + column < items.length
+                                ? _ProductTile(
+                                    product: items[row * columns + column],
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      );
+}
+
+class _ProductTile extends StatelessWidget {
+  const _ProductTile({required this.product});
+
+  final ProductCard product;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFFFF),
+          border: Border.all(color: KayanDesign.edge),
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: ColoredBox(color: product.tone)),
+            Container(
+              height: 52,
+              color: const Color(0xFFFFFFFF),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                product.name,
+                style: KayanDesign.productName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _VideosPanel extends StatelessWidget {
+  const _VideosPanel({required this.view, required this.compact});
+
+  final ScreenView view;
+
+  /// In the "both" mode the player and the next list stack; in "videos only"
+  /// the player sits on the right at 16:9 and the list on the left.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = view.videos.isEmpty
+        ? ''
+        : view.videos[view.nowVideo % view.videos.length].title;
+    final next = <VideoCard>[
+      for (var i = 1; i < view.videos.length; i++) view.videos[i],
+    ];
+
+    final player = _Player(title: now, progress: view.videoProgress);
+    final nextList = _NextList(items: next);
+
+    return _PanelFrame(
+      title: ScreenView.videosPanelTitle,
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: player),
+                const SizedBox(height: 16),
+                Expanded(flex: 2, child: nextList),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 2, child: player),
+                const SizedBox(width: 20),
+                Expanded(child: nextList),
+              ],
+            ),
+    );
+  }
+}
+
+class _Player extends StatelessWidget {
+  const _Player({required this.title, required this.progress});
+
+  final String title;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+        child: ColoredBox(
+          color: const Color(0xFF1A1A1A),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Align(
+                alignment: Alignment.center,
+                child: Text(
+                  title,
+                  style: KayanDesign.videoTitle,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Column(
+                  children: [
+                    Container(
+                      height: 6,
+                      color: const Color(0x33FFFFFF),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerRight,
+                        widthFactor: progress.clamp(0.0, 1.0),
+                        child: Container(color: KayanDesign.panel),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _NextList extends StatelessWidget {
+  const _NextList({required this.items});
+
+  final List<VideoCard> items;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(ScreenView.nextLabel, style: KayanDesign.style(28, weight: 700)),
+          const SizedBox(height: 10),
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 128,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A1A1A),
+                      borderRadius: const BorderRadius.all(Radius.circular(8)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      item.title,
+                      style: KayanDesign.nextList,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+}
+
+class _Ticker extends StatelessWidget {
+  const _Ticker({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: KayanDesign.tickerHeight,
+        color: KayanDesign.bar,
+        padding: const EdgeInsets.symmetric(horizontal: KayanDesign.sideMargin),
+        child: Row(
+          children: [
+            Text(ScreenView.tickerLabel, style: KayanDesign.tickerLabel),
+            const SizedBox(width: 20),
+            Expanded(
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    text,
+                    style: KayanDesign.ticker,
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                    softWrap: false,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _CallOverlay extends StatelessWidget {
+  const _CallOverlay();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0xCC000000),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 380,
+              height: 380,
+              decoration: const BoxDecoration(
+                color: KayanDesign.red,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(ScreenView.callWord, style: KayanDesign.callWord),
+            ),
+            const SizedBox(height: 28),
+            Text(ScreenView.callLine, style: KayanDesign.callLine),
+          ],
+        ),
+      );
+}
+
+class _ReceivingOverlay extends StatelessWidget {
+  const _ReceivingOverlay({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0xB3000000),
+        alignment: Alignment.center,
+        child: Container(
+          width: 980,
+          decoration: KayanDesign.card,
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(ScreenView.receivingTitle,
+                  style: KayanDesign.style(36, weight: 700)),
+              const SizedBox(height: 16),
+              Text(ScreenView.receivingLine, style: KayanDesign.body),
+              const SizedBox(height: 24),
+              _ProgressBar(value: progress, width: null),
+            ],
+          ),
+        ),
+      );
+}
+
+class _ProblemOverlay extends StatelessWidget {
+  const _ProblemOverlay({required this.title, required this.fix});
+
+  final String title;
+  final String fix;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0x66000000),
+        alignment: Alignment.center,
+        child: Container(
+          width: 1080,
+          decoration: KayanDesign.problemBox,
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: KayanDesign.problem),
+              const SizedBox(height: 10),
+              Text(fix, style: KayanDesign.problem),
+            ],
+          ),
+        ),
+      );
+}
+
+class _Startup extends StatelessWidget {
+  const _Startup({required this.storeName});
+
+  final String storeName;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(storeName, style: KayanDesign.style(120, weight: 700)),
+          const SizedBox(height: 12),
+          Text(ScreenView.screenName, style: KayanDesign.style(44)),
+          const SizedBox(height: 48),
+          _ProgressBar(width: 520),
+          const SizedBox(height: 20),
+          Text(ScreenView.startupLine, style: KayanDesign.body),
+        ],
+      );
+}
+
+class _EmptyContent extends StatelessWidget {
+  const _EmptyContent({required this.mode});
+
+  final ScreenMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _EmptyPanel(
+                  title: ScreenView.imagesPanelTitle,
+                  line: ScreenView.emptyImages,
+                ),
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: _EmptyPanel(
+                  title: ScreenView.videosPanelTitle,
+                  line: ScreenView.emptyVideos,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(ScreenView.emptyHint, style: KayanDesign.body, textAlign: TextAlign.center),
+      ],
+    );
+  }
+}
+
+class _EmptyPanel extends StatelessWidget {
+  const _EmptyPanel({required this.title, required this.line});
+
+  final String title;
+  final String line;
+
+  @override
+  Widget build(BuildContext context) => _PanelFrame(
+        title: title,
+        child: Center(
+          child: Text(line, style: KayanDesign.body, textAlign: TextAlign.center),
+        ),
+      );
+}
+
+class _KioskExitWindow extends StatelessWidget {
+  const _KioskExitWindow({
+    this.passwordField,
+    required this.error,
+    this.onEnter,
+    this.onCancel,
+  });
+
+  final Widget? passwordField;
+  final bool error;
+  final VoidCallback? onEnter;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0x99000000),
+        alignment: Alignment.center,
+        child: Container(
+          width: 760,
+          decoration: KayanDesign.card,
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(ScreenView.kioskTitle,
+                  style: KayanDesign.style(36, weight: 700)),
+              const SizedBox(height: 24),
+              Text(ScreenView.kioskPasswordLabel, style: KayanDesign.small),
+              const SizedBox(height: 10),
+              passwordField ??
+                  Container(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFFFFF),
+                      border: Border.all(color: KayanDesign.edgeDark),
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                    ),
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text('••••••', style: KayanDesign.body),
+                  ),
+              if (error) ...[
+                const SizedBox(height: 18),
+                Text(ScreenView.kioskErrorTitle, style: KayanDesign.problem),
+                const SizedBox(height: 8),
+                Text(ScreenView.kioskErrorFix, style: KayanDesign.problem),
+              ],
+              const SizedBox(height: 26),
+              Row(
+                children: [
+                  _DialogButton(
+                    label: ScreenView.kioskEnter,
+                    filled: true,
+                    onTap: onEnter,
+                  ),
+                  const SizedBox(width: 16),
+                  _DialogButton(
+                    label: ScreenView.kioskCancel,
+                    filled: false,
+                    onTap: onCancel,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _DialogButton extends StatelessWidget {
+  const _DialogButton({
+    required this.label,
+    required this.filled,
+    this.onTap,
+  });
+
+  final String label;
+  final bool filled;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 40),
+          decoration: BoxDecoration(
+            color: filled ? KayanDesign.bar : const Color(0xFFFFFFFF),
+            border: Border.all(color: KayanDesign.bar),
+            borderRadius: const BorderRadius.all(Radius.circular(10)),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: KayanDesign.style(
+              30,
+              weight: 700,
+              color: filled ? KayanDesign.panel : KayanDesign.ink,
+            ),
+          ),
+        ),
+      );
+}
+
+
+class _ProgressBar extends StatelessWidget {
+  const _ProgressBar({this.value, this.width});
+
+  final double? value;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(8)),
+          child: Container(
+            height: 14,
+            color: KayanDesign.edge,
+            child: FractionallySizedBox(
+              alignment: Alignment.centerRight,
+              widthFactor: (value ?? 0.35).clamp(0.0, 1.0),
+              child: ColoredBox(color: KayanDesign.bar),
+            ),
+          ),
+        ),
+      );
+}

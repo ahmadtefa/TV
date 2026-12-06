@@ -1,0 +1,170 @@
+import 'package:flutter/widgets.dart';
+
+/// Everything the reception screen can show, as plain data, so the same
+/// widgets can be driven by the live service and by the golden tests.
+///
+/// Every string here is the official text from spec 709 v2.3, written exactly
+/// as it appears on the screen.
+enum ScreenMode { both, images, videos }
+
+class ProductCard {
+  const ProductCard(this.name, this.tone, this.icon);
+
+  final String name;
+  final Color tone;
+  final IconData icon;
+}
+
+class VideoCard {
+  const VideoCard(this.title);
+
+  final String title;
+}
+
+class ScreenView {
+  const ScreenView({
+    this.storeName = 'كيان',
+    this.mode = ScreenMode.both,
+    this.online = true,
+    this.products = demoProducts,
+    this.videos = demoVideos,
+    this.nowVideo = 0,
+    this.videoProgress = 0.42,
+    this.tickerEnabled = true,
+    this.tickerText = demoTicker,
+    this.callActive = false,
+    this.receiving = false,
+    this.receiveProgress = 0.45,
+    this.problemTitle = '',
+    this.problemFix = '',
+    this.startup = false,
+    this.empty = false,
+    this.kioskExit = false,
+    this.kioskError = false,
+  });
+
+  final String storeName;
+  final ScreenMode mode;
+  final bool online;
+  final List<ProductCard> products;
+  final List<VideoCard> videos;
+  final int nowVideo;
+  final double videoProgress;
+  final bool tickerEnabled;
+  final String tickerText;
+  final bool callActive;
+  final bool receiving;
+  final double receiveProgress;
+
+  /// Two lines shown in the red box: the problem and how to fix it.
+  final String problemTitle;
+  final String problemFix;
+
+  final bool startup;
+  final bool empty;
+  final bool kioskExit;
+  final bool kioskError;
+
+  bool get hasProblem => problemTitle.isNotEmpty;
+
+  ScreenView copyWith({
+    ScreenMode? mode,
+    List<ProductCard>? products,
+    List<VideoCard>? videos,
+    bool? online,
+    bool? callActive,
+    bool? receiving,
+    String? problemTitle,
+    String? problemFix,
+    bool? startup,
+    bool? empty,
+    bool? kioskExit,
+    bool? kioskError,
+  }) =>
+      ScreenView(
+        storeName: storeName,
+        mode: mode ?? this.mode,
+        online: online ?? this.online,
+        products: products ?? this.products,
+        videos: videos ?? this.videos,
+        nowVideo: nowVideo,
+        videoProgress: videoProgress,
+        tickerEnabled: tickerEnabled,
+        tickerText: tickerText,
+        callActive: callActive ?? this.callActive,
+        receiving: receiving ?? this.receiving,
+        receiveProgress: receiveProgress,
+        problemTitle: problemTitle ?? this.problemTitle,
+        problemFix: problemFix ?? this.problemFix,
+        startup: startup ?? this.startup,
+        empty: empty ?? this.empty,
+        kioskExit: kioskExit ?? this.kioskExit,
+        kioskError: kioskError ?? this.kioskError,
+      );
+
+  static const List<ProductCard> demoProducts = [
+    ProductCard('سكر', Color(0xFFE8E0D2), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+    ProductCard('أرز بسمتي', Color(0xFFEFE7D0), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+    ProductCard('زيت دوار الشمس', Color(0xFFF3E2B8), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+    ProductCard('دقيق', Color(0xFFEDE6DC), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+    ProductCard('شاي', Color(0xFFDDE7D6), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+    ProductCard('صابون غسيل', Color(0xFFD8E4EC), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+    ProductCard('منظف أرضيات', Color(0xFFE4E0EE), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+    ProductCard('عدس', Color(0xFFEDE3D6), IconData(0xe1bd, fontFamily: 'MaterialIcons')),
+  ];
+
+  static const List<VideoCard> demoVideos = [
+    VideoCard('جولة في مخزن الأصناف'),
+    VideoCard('تجهيز طلب عميل'),
+    VideoCard('تحميل الشحنة'),
+  ];
+
+  static const String demoTicker =
+      'عروض الأسبوع على زيت دوار الشمس والأرز البسمتي — اسأل الريسبشن';
+
+  // --- Official screen texts (spec 709 v2.3, section 9) -------------------
+
+  static const String screenName = 'شاشة الريسبشن';
+  static const String onlineText = 'البرنامج متصل';
+  static const String offlineText = 'البرنامج غير متصل';
+  static const String imagesPanelTitle = 'صور المنتجات';
+  static const String videosPanelTitle = 'فيديوهات';
+  static const String nextLabel = 'التالي';
+  static const String tickerLabel = 'إعلانات';
+  static const String callWord = 'نداء';
+  static const String callLine = 'العرض متوقف مؤقتًا — بانتظار الرد';
+
+  static const String emptyImages = 'لا توجد صور مضافة';
+  static const String emptyVideos = 'لا توجد فيديوهات مضافة';
+  static const String emptyHint =
+      'شغّل «برنامج المدير» على اللابتوب وابعت المحتوى ووضع العرض.';
+
+  static const String receivingTitle = 'جارٍ استقبال محتوى جديد…';
+  static const String receivingLine =
+      'الملفات بتتخزن على الفلاشة، والشاشة شغالة على المحتوى الحالي لحد ما الاستقبال يخلص.';
+
+  static const String failedTitle =
+      'المشكلة: فشل استقبال المحتوى الجديد من اللابتوب.';
+  static const String failedFix =
+      'طريقة التصحيح: التأكد من وصلة اللابتوب ومن الفلاشة ثم إعادة الإرسال من «برنامج المدير».';
+
+  static const String usbMissingTitle =
+      'المشكلة: الفلاشة غير موجودة في مدخل الشاشة.';
+  static const String usbMissingFix =
+      'طريقة التصحيح: تركيب فلاشة الشاشة في المدخل ثم إعادة تشغيل الشاشة.';
+
+  static const String usbFullTitle =
+      'المشكلة: المساحة على الفلاشة مش كافية للمحتوى الجديد.';
+  static const String usbFullFix =
+      'طريقة التصحيح: تقليل عدد الملفات من «برنامج المدير» أو تركيب فلاشة أكبر ثم إعادة الإرسال.';
+
+  static const String startupLine = 'جارٍ التشغيل…';
+
+  static const String kioskTitle = 'الخروج من وضع الكيوسك';
+  static const String kioskPasswordLabel = 'كلمة المرور';
+  static const String kioskEnter = 'دخول';
+  static const String kioskCancel = 'إلغاء';
+  static const String kioskErrorTitle = 'المشكلة: كلمة المرور غير صحيحة.';
+  static const String kioskErrorFix =
+      'طريقة التصحيح: إدخال كلمة المرور الصحيحة ثم «دخول».';
+}
