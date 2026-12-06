@@ -75,6 +75,11 @@ class _FakeDelegate implements ScreenServerDelegate {
   @override
   Future<void> setMode(PlayMode mode) async {}
 
+  bool kioskLeft = false;
+
+  @override
+  Future<void> exitKiosk() async => kioskLeft = true;
+
   @override
   void clientConnectionChanged(Map<String, int> connectedClients) =>
       clients = connectedClients.values.fold(0, (sum, count) => sum + count);

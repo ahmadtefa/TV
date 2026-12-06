@@ -169,6 +169,14 @@ class ScreenApi {
     _decode(response);
   }
 
+  /// Leaves kiosk mode. The screen only accepts this from the manager app.
+  Future<void> exitKiosk() async {
+    final response = await _client
+        .post(_uri('/api/v1/kiosk/exit'), headers: _headers, body: '{}')
+        .timeout(const Duration(seconds: 10));
+    _decode(response);
+  }
+
   Future<void> setMode(PlayMode mode) async {
     final response = await _client
         .post(

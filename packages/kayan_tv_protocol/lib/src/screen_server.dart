@@ -33,6 +33,10 @@ abstract class ScreenServerDelegate {
 
   Future<void> setMode(PlayMode mode);
 
+  /// Leaves kiosk mode. Only the manager app may ask for this, after it has
+  /// checked its own password; the screen obeys without asking.
+  Future<void> exitKiosk();
+
   /// Clients connected or dropped, by kind ('display', 'manager', ...). Drives
   /// the "متصل ببرنامج العرض" and "متصل ببرنامج المدير" lights.
   void clientConnectionChanged(Map<String, int> connectedClients);
@@ -136,6 +140,14 @@ class KayanScreenServer {
       if (request.method == 'POST' && path == '/api/v1/ticker') {
         final body = await _readJson(request);
         await delegate.setTicker(TickerConfig.fromJson(body));
+        return await _json(request, 200, {'ok': true});
+      }
+      if (request.method == 'POST' && path == '/api/v1/kiosk/exit') {
+        if (_clientKind(request) != 'manager') {
+          return await _json(
+              request, 403, {'error': 'أمر الخروج من الكشك للمدير بس'});
+        }
+        await delegate.exitKiosk();
         return await _json(request, 200, {'ok': true});
       }
       if (request.method == 'POST' && path == '/api/v1/mode') {

@@ -5,7 +5,6 @@ import '../services/screen_service.dart';
 import '../theme.dart';
 import 'call_overlay.dart';
 import 'media_panes.dart';
-import 'settings_sheet.dart';
 import 'status_bar.dart';
 import 'ticker_bar.dart';
 
@@ -34,15 +33,6 @@ class _ScreenPageState extends State<ScreenPage> {
 
   void _refresh() {
     if (mounted) setState(() {});
-  }
-
-  Future<void> _openSettings() async {
-    final allowed = await showPasswordDialog(
-      context,
-      widget.service.exitPassword,
-    );
-    if (!allowed || !mounted) return;
-    await showSettingsSheet(context, widget.service);
   }
 
   @override
@@ -93,16 +83,17 @@ class _ScreenPageState extends State<ScreenPage> {
               TickerBar(ticker: playback.manifest.ticker),
             ],
           ),
-          // Long press on the corner opens the hidden settings.
-          Positioned(
-            top: 0,
-            left: 0,
-            child: GestureDetector(
-              onLongPress: _openSettings,
-              behavior: HitTestBehavior.opaque,
-              child: const SizedBox(width: 70, height: 56),
+          // Until a manager or a display program is paired, the screen shows
+          // the pairing code. Everything else is set from the office programs.
+          if (!service.hasPairing)
+            Positioned(
+              top: 66,
+              right: 20,
+              child: _Banner(
+                text: 'كود الربط: ${service.pin}',
+                warning: true,
+              ),
             ),
-          ),
           if (service.bootError.isNotEmpty)
             Positioned(
               bottom: 70,

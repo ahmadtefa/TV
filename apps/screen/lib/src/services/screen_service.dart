@@ -42,6 +42,9 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   String get deviceName => _settings.deviceName;
   String get exitPassword => _settings.exitPassword;
 
+  /// True once any office program has paired with this screen.
+  bool get hasPairing => _settings.tokens.isNotEmpty;
+
   bool get displayConnected => (_clients['display'] ?? 0) > 0;
   bool get managerConnected => (_clients['manager'] ?? 0) > 0;
 
@@ -209,6 +212,13 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     final manifest = playback.manifest.copyWith(ticker: ticker);
     await playback.applyManifest(manifest);
     await _settings.saveManifest(manifest);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> exitKiosk() async {
+    await _device.exitKiosk();
+    _bootError = 'الشاشة خرجت من الكشك بأمر من برنامج المدير';
     notifyListeners();
   }
 
