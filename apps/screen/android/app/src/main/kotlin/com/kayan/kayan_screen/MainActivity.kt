@@ -1,6 +1,7 @@
 package com.kayan.kayan_screen
 
 import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
 import android.media.AudioManager
 import android.media.Ringtone
@@ -175,14 +176,24 @@ class MainActivity : FlutterActivity() {
         return manager.isDeviceOwnerApp(packageName)
     }
 
+    private fun admin(): ComponentName = ComponentName(this, KayanDeviceAdminReceiver::class.java)
+
     /** Holds the app on screen: device owner when possible, pinning otherwise. */
     private fun enterKiosk(): Boolean {
         return try {
+            val owner = isDeviceOwner()
+            if (owner) {
+                // Device owner: the whole device is locked to this app, so the
+                // panel cannot be left with back or overview. Only the manager
+                // token on the network opens it again.
+                val manager = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                manager.setLockTaskPackages(admin(), arrayOf(packageName))
+            }
             if (!lockedTask) {
                 startLockTask()
                 lockedTask = true
             }
-            isDeviceOwner()
+            owner
         } catch (error: Exception) {
             false
         }
@@ -193,6 +204,10 @@ class MainActivity : FlutterActivity() {
             if (lockedTask) {
                 stopLockTask()
                 lockedTask = false
+            }
+            if (isDeviceOwner()) {
+                val manager = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+                manager.setLockTaskPackages(admin(), emptyArray())
             }
         } catch (error: Exception) {
             // Not in lock task mode.
