@@ -27,7 +27,7 @@ class VideoCard {
 
 class ScreenView {
   const ScreenView({
-    this.storeName = 'المروه',
+    this.storeName = 'كيان',
     this.mode = ScreenMode.both,
     this.online = true,
     this.products = demoProducts,

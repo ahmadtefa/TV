@@ -15,7 +15,7 @@ class KayanColors {
   static const Color textDim = Color(0xFF9AA7BD);
 }
 
-const String kFontFamily = 'Almarai';
+const String kFontFamily = 'Tajawal';
 
 ThemeData kayanTheme() {
   final base = ThemeData.dark(useMaterial3: true);
@@ -27,10 +27,12 @@ ThemeData kayanTheme() {
       error: KayanColors.danger,
       surface: KayanColors.surface,
     ),
-    textTheme: base.textTheme.apply(
-        bodyColor: KayanColors.text,
-      displayColor: KayanColors.text,
-    ),
+    textTheme: base.textTheme
+        .apply(
+          bodyColor: KayanColors.text,
+          displayColor: KayanColors.text,
+          fontFamily: kFontFamily,
+        ),
   );
 }
 

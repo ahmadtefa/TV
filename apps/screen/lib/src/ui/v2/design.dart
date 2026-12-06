@@ -17,7 +17,7 @@ class KayanDesign {
   static const Color redFill = Color(0xFFFFF5F4);
   static const Color redBar = Color(0xFFFDECEB);
 
-  static const String font = 'NotoSansArabic';
+  static const String font = 'Tajawal';
 
   static const double screenWidth = 1710;
   static const double screenHeight = 1080;
@@ -27,8 +27,8 @@ class KayanDesign {
   static const double sideMargin = 32;
   static const double bottomMargin = 26;
 
-  /// Noto Sans Arabic ships as one variable font, so a weight is a font
-  /// variation rather than a separate file.
+  /// Tajawal ships one file per weight, so the weight picks the nearest
+  /// declared file instead of a variation axis.
   static TextStyle style(
     double size, {
     int weight = 400,
@@ -40,7 +40,7 @@ class KayanDesign {
         fontSize: size,
         height: height,
         color: color,
-        fontVariations: [FontVariation('wght', weight.toDouble())],
+        fontWeight: FontWeight.values[(weight ~/ 100 - 1).clamp(0, 8)],
       );
 
   /// Top bar: the store name at 46 bold on the right, the screen name at 34

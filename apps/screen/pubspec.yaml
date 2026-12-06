@@ -27,6 +27,20 @@ flutter:
   assets:
     - assets/
   fonts:
+    # Tajawal (SIL Open Font License) is the Arabic face of the screen: it is
+    # legible from 3-5 metres and ships the weights the design uses.
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Tajawal-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Tajawal-ExtraBold.ttf
+          weight: 800
     - family: Almarai
       fonts:
         - asset: assets/fonts/Almarai-Light.ttf

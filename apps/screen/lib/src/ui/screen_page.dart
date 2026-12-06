@@ -101,7 +101,7 @@ class _ScreenPageState extends State<ScreenPage> {
     final (problemTitle, problemFix) = _problem(service);
 
     final view = ScreenView(
-      storeName: 'المروه',
+      storeName: 'كيان',
       mode: switch (manifest.mode) {
         PlayMode.images => ScreenMode.images,
         PlayMode.video => ScreenMode.videos,

@@ -10,8 +10,12 @@ import 'package:kayan_screen/src/ui/v2/screen_state.dart';
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('NotoSansArabic')
-      ..addFont(rootBundle.load('assets/fonts/NotoSansArabic-Variable.ttf'));
+    // The app's own face, so the goldens show the same letterforms the panel
+    // shows. Without this the test falls back to a font with no Arabic glyphs.
+    final loader = FontLoader('Tajawal')
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Bold.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Medium.ttf'));
     await loader.load();
   });
 
