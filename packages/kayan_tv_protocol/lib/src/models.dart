@@ -283,12 +283,87 @@ class PowerSchedule {
       );
 }
 
+/// How many items show at once on the screen. The display app offers these as
+/// ready templates; the user can change the counts before sending.
+class LayoutSpec {
+  const LayoutSpec({
+    required this.id,
+    this.imageSlots = 4,
+    this.videoSlots = 0,
+    this.label = '',
+  });
+
+  final String id;
+
+  /// How many product images are on screen together (0, 2, 4, 6 ...).
+  final int imageSlots;
+
+  /// 0 or 1 video pane.
+  final int videoSlots;
+
+  /// Arabic name of the template, shown in the display app.
+  final String label;
+
+  /// The templates the display app offers.
+  static const List<LayoutSpec> presets = [
+    LayoutSpec(id: 'images_2', imageSlots: 2, label: 'صور بس — صورتين'),
+    LayoutSpec(id: 'images_4', imageSlots: 4, label: 'صور بس — ٤ صور'),
+    LayoutSpec(id: 'images_6', imageSlots: 6, label: 'صور بس — ٦ صور'),
+    LayoutSpec(id: 'video', imageSlots: 0, videoSlots: 1, label: 'فيديو بس'),
+    LayoutSpec(
+        id: 'images_2_video',
+        imageSlots: 2,
+        videoSlots: 1,
+        label: 'صورتين وفيديو'),
+    LayoutSpec(
+        id: 'images_4_video',
+        imageSlots: 4,
+        videoSlots: 1,
+        label: '٤ صور وفيديو'),
+    LayoutSpec(
+        id: 'images_6_video',
+        imageSlots: 6,
+        videoSlots: 1,
+        label: '٦ صور وفيديو'),
+  ];
+
+  /// The layout a mode implies, for clients that only send a mode.
+  static LayoutSpec fromMode(PlayMode mode) => switch (mode) {
+        PlayMode.images => const LayoutSpec(id: 'images_4', imageSlots: 4),
+        PlayMode.video =>
+          const LayoutSpec(id: 'video', imageSlots: 0, videoSlots: 1),
+        PlayMode.both =>
+          const LayoutSpec(id: 'images_4_video', imageSlots: 4, videoSlots: 1),
+      };
+
+  PlayMode get mode {
+    if (videoSlots <= 0) return PlayMode.images;
+    if (imageSlots <= 0) return PlayMode.video;
+    return PlayMode.both;
+  }
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'imageSlots': imageSlots,
+        'videoSlots': videoSlots,
+        'label': label,
+      };
+
+  factory LayoutSpec.fromJson(Map<String, Object?> json) => LayoutSpec(
+        id: json['id'] as String? ?? 'images_4',
+        imageSlots: (json['imageSlots'] as num?)?.toInt() ?? 4,
+        videoSlots: (json['videoSlots'] as num?)?.toInt() ?? 0,
+        label: json['label'] as String? ?? '',
+      );
+}
+
 /// The full state the display app sends to the screen.
 class PlaylistManifest {
   const PlaylistManifest({
     required this.playlistId,
     this.revision = 0,
     this.mode = PlayMode.both,
+    this.layout,
     this.images = const [],
     this.videos = const [],
     this.ticker = const TickerConfig(enabled: false),
@@ -301,6 +376,9 @@ class PlaylistManifest {
   final String playlistId;
   final int revision;
   final PlayMode mode;
+
+  /// Slots on screen. When absent, [mode] decides.
+  final LayoutSpec? layout;
   final List<MediaItem> images;
   final List<MediaItem> videos;
   final TickerConfig ticker;
@@ -314,10 +392,14 @@ class PlaylistManifest {
   /// Every file the screen must keep on the flash drive.
   List<MediaItem> get allItems => [...images, ...videos];
 
+  /// Slots actually used on screen.
+  LayoutSpec get effectiveLayout => layout ?? LayoutSpec.fromMode(mode);
+
   Map<String, Object?> toJson() => {
         'playlistId': playlistId,
         'revision': revision,
         'mode': mode.wire,
+        'layout': (layout ?? LayoutSpec.fromMode(mode)).toJson(),
         'images': images.map((item) => item.toJson()).toList(),
         'videos': videos.map((item) => item.toJson()).toList(),
         'ticker': ticker.toJson(),
@@ -332,6 +414,10 @@ class PlaylistManifest {
         playlistId: json['playlistId'] as String? ?? '',
         revision: (json['revision'] as num?)?.toInt() ?? 0,
         mode: PlayMode.fromWire(json['mode'] as String?),
+        layout: json['layout'] == null
+            ? null
+            : LayoutSpec.fromJson(
+                (json['layout'] as Map).cast<String, Object?>()),
         images: (json['images'] as List<Object?>? ?? const [])
             .map((e) => MediaItem.fromJson((e as Map).cast<String, Object?>()))
             .toList(),
@@ -360,6 +446,7 @@ class PlaylistManifest {
   PlaylistManifest copyWith({
     int? revision,
     PlayMode? mode,
+    LayoutSpec? layout,
     List<MediaItem>? images,
     List<MediaItem>? videos,
     TickerConfig? ticker,
@@ -370,6 +457,7 @@ class PlaylistManifest {
         playlistId: playlistId,
         revision: revision ?? this.revision,
         mode: mode ?? this.mode,
+        layout: layout ?? this.layout,
         images: images ?? this.images,
         videos: videos ?? this.videos,
         ticker: ticker ?? this.ticker,

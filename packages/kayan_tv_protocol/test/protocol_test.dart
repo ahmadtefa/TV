@@ -76,7 +76,8 @@ class _FakeDelegate implements ScreenServerDelegate {
   Future<void> setMode(PlayMode mode) async {}
 
   @override
-  void clientConnectionChanged(int connectedClients) => clients = connectedClients;
+  void clientConnectionChanged(Map<String, int> connectedClients) =>
+      clients = connectedClients.values.fold(0, (sum, count) => sum + count);
 }
 
 void main() {
@@ -93,14 +94,21 @@ void main() {
       revision: 4,
       mode: PlayMode.both,
       images: const [
-        MediaItem(file: 'a.jpg', kind: MediaKind.image, title: 'زيت ذرة', durationMs: 5000),
+        MediaItem(
+            file: 'a.jpg',
+            kind: MediaKind.image,
+            title: 'زيت ذرة',
+            durationMs: 5000),
       ],
       videos: const [
-        MediaItem(file: 'b.mp4', kind: MediaKind.video, title: 'جولة في المصنع'),
+        MediaItem(
+            file: 'b.mp4', kind: MediaKind.video, title: 'جولة في المصنع'),
       ],
-      ticker: const TickerConfig(enabled: true, text: 'عروض الأسبوع | شكراً لتعاملكم معنا'),
+      ticker: const TickerConfig(
+          enabled: true, text: 'عروض الأسبوع | شكراً لتعاملكم معنا'),
       schedule: const [
-        ScheduleSlot(id: 's1', label: 'صور المنتجات', start: '09:00', end: '12:00'),
+        ScheduleSlot(
+            id: 's1', label: 'صور المنتجات', start: '09:00', end: '12:00'),
       ],
       sentBy: 'أحمد',
     );
@@ -110,6 +118,7 @@ void main() {
     );
 
     expect(decoded.mode, PlayMode.both);
+    expect(decoded.effectiveLayout.imageSlots, 4);
     expect(decoded.images.single.title, 'زيت ذرة');
     expect(decoded.videos.single.kind, MediaKind.video);
     expect(decoded.ticker.lines, ['عروض الأسبوع', 'شكراً لتعاملكم معنا']);
@@ -119,11 +128,13 @@ void main() {
 
   test('screen rejects a bad PIN and accepts the right one', () async {
     final delegate = _FakeDelegate(device);
-    final server = KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
     await server.start();
     addTearDown(server.stop);
 
-    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    final api =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
     addTearDown(api.close);
 
     final info = await api.info();
@@ -134,7 +145,8 @@ void main() {
       throwsA(isA<KayanProtocolException>()),
     );
 
-    final token = await api.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
+    final token =
+        await api.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
     expect(token, 'token-display');
 
     final status = await api.status();
@@ -144,11 +156,13 @@ void main() {
 
   test('push uploads a file and applies the manifest', () async {
     final delegate = _FakeDelegate(device);
-    final server = KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
     await server.start();
     addTearDown(server.stop);
 
-    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    final api =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
     addTearDown(api.close);
     await api.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
 
@@ -172,13 +186,16 @@ void main() {
     expect(delegate.lastManifest?.images.single.file, 'a.jpg');
   });
 
-  test('manager call rings and the secretary answer resumes playback', () async {
+  test('manager call rings and the secretary answer resumes playback',
+      () async {
     final delegate = _FakeDelegate(device);
-    final server = KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
     await server.start();
     addTearDown(server.stop);
 
-    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    final api =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
     addTearDown(api.close);
     await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
 
@@ -193,7 +210,8 @@ void main() {
     expect(call.callId, 'c-1');
 
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(events.any((event) => event.type == ScreenEvent.callRinging), isTrue);
+    expect(
+        events.any((event) => event.type == ScreenEvent.callRinging), isTrue);
 
     await api.answer('c-1', by: 'secretary');
     expect(delegate.answeredBy, 'secretary');

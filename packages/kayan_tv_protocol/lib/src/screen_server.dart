@@ -33,8 +33,9 @@ abstract class ScreenServerDelegate {
 
   Future<void> setMode(PlayMode mode);
 
-  /// A client connected or dropped; used for the "متصل ببرنامج العرض" light.
-  void clientConnectionChanged(int connectedClients);
+  /// Clients connected or dropped, by kind ('display', 'manager', ...). Drives
+  /// the "متصل ببرنامج العرض" and "متصل ببرنامج المدير" lights.
+  void clientConnectionChanged(Map<String, int> connectedClients);
 }
 
 /// HTTP + WebSocket server hosted by the reception screen.
@@ -54,6 +55,8 @@ class KayanScreenServer {
   HttpServer? _server;
   final Set<WebSocket> _sockets = {};
   final Set<String> _tokens = {};
+  final Map<String, String> _tokenKinds = {};
+  final Map<WebSocket, String> _socketKinds = {};
 
   int get connectedClients => _sockets.length;
 
@@ -235,7 +238,8 @@ class KayanScreenServer {
     }
     final socket = await WebSocketTransformer.upgrade(request);
     _sockets.add(socket);
-    delegate.clientConnectionChanged(_sockets.length);
+    _socketKinds[socket] = _clientKind(request);
+    delegate.clientConnectionChanged(_clientCounts());
     socket.add(
       ScreenEvent(ScreenEvent.status, delegate.status.toJson()).encode(),
     );
@@ -246,13 +250,37 @@ class KayanScreenServer {
       },
       onDone: () {
         _sockets.remove(socket);
-        delegate.clientConnectionChanged(_sockets.length);
+        _socketKinds.remove(socket);
+        delegate.clientConnectionChanged(_clientCounts());
       },
       onError: (_) {
         _sockets.remove(socket);
-        delegate.clientConnectionChanged(_sockets.length);
+        _socketKinds.remove(socket);
+        delegate.clientConnectionChanged(_clientCounts());
       },
     );
+  }
+
+  Map<String, int> _clientCounts() {
+    final counts = <String, int>{};
+    for (final kind in _socketKinds.values) {
+      counts[kind] = (counts[kind] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  String _clientKind(HttpRequest request) {
+    final header = request.headers.value(HttpHeaders.authorizationHeader) ?? '';
+    if (header.startsWith('Bearer ')) {
+      final kind = _tokenKinds[header.substring(7).trim()];
+      if (kind != null) return kind;
+    }
+    final query = request.uri.queryParameters['token'];
+    if (query != null) {
+      final kind = _tokenKinds[query];
+      if (kind != null) return kind;
+    }
+    return 'client';
   }
 
   bool _authorized(HttpRequest request, {bool allowQueryToken = false}) {
