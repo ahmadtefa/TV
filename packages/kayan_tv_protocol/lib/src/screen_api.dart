@@ -76,6 +76,45 @@ class ScreenApi {
 
   /// Uploads one file to the screen's flash drive. The name must match the
   /// [MediaItem.file] in the manifest.
+  /// The playlist the screen is playing now, or null when nothing is stored.
+  Future<PlaylistManifest?> playlist() async {
+    final response = await _client
+        .get(_uri('/api/v1/playlist'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    final body = _decode(response);
+    final saved = body['playlist'];
+    if (saved is! Map) return null;
+    return PlaylistManifest.fromJson(saved.cast<String, Object?>());
+  }
+
+  /// Every file on the flash drive, with the room left on it.
+  Future<MediaListing> media() async {
+    final response = await _client
+        .get(_uri('/api/v1/media'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    return MediaListing.fromJson(_decode(response));
+  }
+
+  /// Asks before sending anything whether the flash drive has room for
+  /// [bytes]. The screen answers with the Arabic reason when it does not.
+  Future<SpaceCheck> checkSpace(int bytes) async {
+    final response = await _client
+        .post(
+          _uri('/api/v1/space/check'),
+          headers: _headers,
+          body: jsonEncode({'bytes': bytes}),
+        )
+        .timeout(const Duration(seconds: 10));
+    final body = _body(response);
+    if (response.statusCode == 200 || response.statusCode == 409) {
+      return SpaceCheck.fromJson(body);
+    }
+    throw KayanProtocolException(
+      body['error'] as String? ?? 'خطأ من الشاشة (${response.statusCode})',
+      statusCode: response.statusCode,
+    );
+  }
+
   Future<void> uploadFile(
     String name,
     File file, {

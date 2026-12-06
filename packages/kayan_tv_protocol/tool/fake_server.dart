@@ -6,6 +6,16 @@ import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 /// `tools/verify_screen.sh` can be exercised against localhost.
 class Fake implements ScreenServerDelegate {
   bool inKiosk = true;
+  PlaylistManifest? stored;
+
+  @override
+  PlaylistManifest? get savedPlaylist => stored;
+
+  @override
+  Future<List<MediaFileInfo>> listMedia() async => const [
+        MediaFileInfo(file: 'sample.jpg', bytes: 204800),
+        MediaFileInfo(file: 'sample.mp4', bytes: 5242880, kind: MediaKind.video),
+      ];
 
   @override
   KayanDevice get device => const KayanDevice(
@@ -35,11 +45,13 @@ class Fake implements ScreenServerDelegate {
   }
 
   @override
-  Future<PushResult> applyManifest(PlaylistManifest manifest) async =>
-      PushResult(
+  Future<PushResult> applyManifest(PlaylistManifest manifest) async {
+    stored = manifest;
+    return PushResult(
         revision: manifest.revision,
-        savedFiles: manifest.allItems.map((item) => item.file).toList(),
-      );
+      savedFiles: manifest.allItems.map((item) => item.file).toList(),
+    );
+  }
 
   @override
   Future<CallRequest> ring(CallRequest request) async => request;

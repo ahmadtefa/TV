@@ -44,6 +44,13 @@ abstract class ScreenServerDelegate {
   /// when the screen was not in kiosk mode.
   Future<bool> exitKiosk();
 
+  /// The playlist the screen is playing now, so the manager's display tab can
+  /// open on it instead of a blank page. Null when nothing is stored yet.
+  PlaylistManifest? get savedPlaylist => null;
+
+  /// Every file on the flash drive, with its size.
+  Future<List<MediaFileInfo>> listMedia() async => const [];
+
   /// Clients connected or dropped, by kind ('display', 'manager', ...). Drives
   /// the "متصل ببرنامج العرض" and "متصل ببرنامج المدير" lights.
   void clientConnectionChanged(Map<String, int> connectedClients);
@@ -144,6 +151,27 @@ class KayanScreenServer {
       }
       if (request.method == 'GET' && path == '/api/v1/status') {
         return await _json(request, 200, delegate.status.toJson());
+      }
+      if (request.method == 'GET' && path == '/api/v1/playlist') {
+        final saved = delegate.savedPlaylist;
+        return await _json(request, 200, {
+          'playlist': saved == null || saved.playlistId.isEmpty
+              ? null
+              : saved.toJson(),
+        });
+      }
+      if (request.method == 'GET' && path == '/api/v1/media') {
+        final files = await delegate.listMedia();
+        final status = delegate.status;
+        return await _json(request, 200, {
+          'usbPresent': status.usbPresent,
+          'freeBytes': status.usbFreeBytes,
+          'totalBytes': status.usbTotalBytes,
+          'media': [for (final file in files) file.toJson()],
+        });
+      }
+      if (request.method == 'POST' && path == '/api/v1/space/check') {
+        return await _handleSpaceCheck(request);
       }
       if (request.method == 'POST' && path == '/api/v1/upload') {
         return await _handleUpload(request);
@@ -265,12 +293,65 @@ class KayanScreenServer {
     return await _json(request, 200, {'exited': true, 'error': ''});
   }
 
+  /// `POST /api/v1/space/check` — the manager asks before sending anything
+  /// whether the flash drive has room, so a big playlist fails early and with
+  /// a clear reason instead of halfway through the transfer.
+  Future<void> _handleSpaceCheck(HttpRequest request) async {
+    final body = await _readJson(request);
+    final wanted = (body['bytes'] as num?)?.toInt() ?? 0;
+    final status = delegate.status;
+    if (!status.usbPresent) {
+      return await _json(request, 409, {
+        'ok': false,
+        'freeBytes': 0,
+        'error': 'الفلاشة غير موجودة في مدخل الشاشة. '
+            'تركيب فلاشة الشاشة في المدخل ثم إعادة المحاولة.',
+      });
+    }
+    if (wanted > status.usbFreeBytes) {
+      return await _json(request, 409, {
+        'ok': false,
+        'freeBytes': status.usbFreeBytes,
+        'error': 'المساحة على الفلاشة مش كافية للمحتوى الجديد. '
+            'تقليل عدد الملفات من «برنامج المدير» أو تركيب فلاشة أكبر ثم إعادة الإرسال.',
+      });
+    }
+    return await _json(request, 200, {
+      'ok': true,
+      'freeBytes': status.usbFreeBytes,
+      'error': '',
+    });
+  }
+
   Future<void> _handleUpload(HttpRequest request) async {
     final file = request.uri.queryParameters['file'] ?? '';
     if (file.isEmpty || file.contains('/') || file.contains(r'\')) {
       return await _json(request, 400, {'error': 'اسم ملف غير صالح'});
     }
-    await delegate.receiveUpload(file, request);
+    final total = request.contentLength;
+    var received = 0;
+    var lastReported = 0;
+    final stream = request.map((chunk) {
+      received += chunk.length;
+      // One event every 256 KB keeps the manager's progress bar moving without
+      // flooding the socket on a fast local network.
+      if (received - lastReported >= 256 * 1024) {
+        lastReported = received;
+        broadcast(ScreenEvent(ScreenEvent.uploadProgress, {
+          'file': file,
+          'received': received,
+          'total': total,
+        }));
+      }
+      return chunk;
+    });
+    await delegate.receiveUpload(file, stream);
+    broadcast(ScreenEvent(ScreenEvent.uploadProgress, {
+      'file': file,
+      'received': received,
+      'total': total,
+      'done': true,
+    }));
     return await _json(request, 200, {'ok': true, 'file': file});
   }
 

@@ -268,6 +268,44 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     notifyListeners();
   }
 
+  /// The playlist the screen is playing now, for the manager's display tab.
+  @override
+  PlaylistManifest? get savedPlaylist => _settings.manifest;
+
+  /// Every file on the flash drive with its size, so the manager can see what
+  /// the screen really holds before sending anything new.
+  @override
+  Future<List<MediaFileInfo>> listMedia() async {
+    final dir = media.mediaDir;
+    if (dir == null || !await dir.exists()) return const [];
+    final kinds = <String, MediaKind>{
+      for (final item in _settings.manifest.allItems) item.file: item.kind,
+    };
+    final files = <MediaFileInfo>[];
+    await for (final entity in dir.list()) {
+      if (entity is! File) continue;
+      final name = entity.uri.pathSegments.last;
+      try {
+        final stat = await entity.stat();
+        files.add(MediaFileInfo(
+          file: name,
+          bytes: stat.size,
+          kind: kinds[name] ?? _kindFromName(name),
+        ));
+      } on FileSystemException {
+        // A file that vanished mid-listing is simply not there any more.
+      }
+    }
+    files.sort((a, b) => a.file.compareTo(b.file));
+    return files;
+  }
+
+  MediaKind _kindFromName(String name) {
+    final lower = name.toLowerCase();
+    const videoEndings = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi'];
+    return videoEndings.any(lower.endsWith) ? MediaKind.video : MediaKind.image;
+  }
+
   @override
   Future<void> receiveUpload(String file, Stream<List<int>> data) async {
     await media.saveUpload(file, data);

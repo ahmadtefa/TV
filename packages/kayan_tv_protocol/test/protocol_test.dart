@@ -16,6 +16,14 @@ class _FakeDelegate implements ScreenServerDelegate {
   int clients = 0;
 
   @override
+  PlaylistManifest? get savedPlaylist => lastManifest;
+
+  @override
+  Future<List<MediaFileInfo>> listMedia() async => const [
+        MediaFileInfo(file: 'a.jpg', bytes: 1000),
+      ];
+
+  @override
   KayanDevice get device => _device;
 
   @override

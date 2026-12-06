@@ -11,6 +11,9 @@ class _FakeScreen implements ScreenServerDelegate {
   _FakeScreen({this.inKiosk = true});
 
   bool inKiosk;
+  bool usbPresent = true;
+  PlaylistManifest? stored;
+  List<MediaFileInfo> files = const [];
   int exitCalls = 0;
   int liveStarts = 0;
   int liveStops = 0;
@@ -28,14 +31,20 @@ class _FakeScreen implements ScreenServerDelegate {
   KayanDevice get device => _device;
 
   @override
-  ScreenStatus get status => const ScreenStatus(
+  ScreenStatus get status => ScreenStatus(
         mode: PlayMode.both,
-        usbPresent: true,
-        usbFreeBytes: 8000000000,
-        usbTotalBytes: 16000000000,
+        usbPresent: usbPresent,
+        usbFreeBytes: usbPresent ? 8000000000 : 0,
+        usbTotalBytes: usbPresent ? 16000000000 : 0,
         playing: true,
         nowTitle: 'زيت ذرة',
       );
+
+  @override
+  PlaylistManifest? get savedPlaylist => stored;
+
+  @override
+  Future<List<MediaFileInfo>> listMedia() async => files;
 
   @override
   Future<String?> pair({
@@ -359,6 +368,102 @@ void main() {
       socket.add(jsonEncode({'type': 'ping'}));
       await done.future.timeout(const Duration(seconds: 5));
       expect(events.last.type, 'pong');
+    });
+  });
+
+  group('اللي على الشاشة', () {
+    test('الشاشة بترجع العرض المحفوظ، وفاضي لما مفيش حاجة', () async {
+      final (_, fake, api, _) = await startScreen();
+      await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      expect(await api.playlist(), isNull);
+
+      fake.stored = const PlaylistManifest(
+        playlistId: 'pl-7',
+        revision: 7,
+        images: [MediaItem(file: 'a.jpg', kind: MediaKind.image)],
+        sentBy: 'السكرتيرة',
+      );
+
+      final saved = await api.playlist();
+      expect(saved?.playlistId, 'pl-7');
+      expect(saved?.revision, 7);
+      expect(saved?.images.single.file, 'a.jpg');
+    });
+
+    test('قايمة الملفات على الفلاشة بترجع بالحجم والنوع', () async {
+      final (_, fake, api, _) = await startScreen();
+      await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      fake.files = const [
+        MediaFileInfo(file: 'zayt.jpg', bytes: 812345),
+        MediaFileInfo(file: 'gawla.mp4', bytes: 91234567, kind: MediaKind.video),
+      ];
+
+      final listing = await api.media();
+      expect(listing.usbPresent, isTrue);
+      expect(listing.freeBytes, 8000000000);
+      expect(listing.files.length, 2);
+      expect(listing.files[1].kind, MediaKind.video);
+      expect(listing.files[1].bytes, 91234567);
+    });
+
+    test('فحص المساحة قبل الرفع: كفاية، مش كفاية، ومفيش فلاشة', () async {
+      final (_, fake, api, _) = await startScreen();
+      await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      final enough = await api.checkSpace(1024 * 1024);
+      expect(enough.ok, isTrue);
+      expect(enough.freeBytes, 8000000000);
+
+      final tooBig = await api.checkSpace(9000000000);
+      expect(tooBig.ok, isFalse);
+      expect(tooBig.error, contains('مش كافية'));
+
+      fake.usbPresent = false;
+      final noUsb = await api.checkSpace(1024);
+      expect(noUsb.ok, isFalse);
+      expect(noUsb.error, contains('الفلاشة غير موجودة'));
+    });
+
+    test('الرفع بيبعت تقدم على الـWebSocket', () async {
+      final (_, _, api, _) = await startScreen();
+      await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      final events = <ScreenEvent>[];
+      final socket = await WebSocket.connect(
+        'ws://127.0.0.1:${api.baseUri.port}/ws?token=manager-1000',
+      );
+      addTearDown(socket.close);
+      final finished = Completer<ScreenEvent>();
+      socket.listen((message) {
+        final event = ScreenEvent.tryParse(message as String? ?? '');
+        if (event == null) return;
+        events.add(event);
+        if (event.type == ScreenEvent.uploadProgress &&
+            event.data['done'] == true &&
+            !finished.isCompleted) {
+          finished.complete(event);
+        }
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      final temp = await Directory.systemTemp.createTemp('kayan-upload');
+      addTearDown(() => temp.delete(recursive: true));
+      final file = File('${temp.path}/big.mp4');
+      await file.writeAsBytes(List<int>.filled(700 * 1024, 7));
+
+      await api.uploadFile('big.mp4', file);
+
+      final done = await finished.future.timeout(const Duration(seconds: 5));
+      expect(done.data['file'], 'big.mp4');
+      expect(done.data['received'], 700 * 1024);
+      expect(
+        events.where((event) =>
+            event.type == ScreenEvent.uploadProgress &&
+            event.data['done'] != true),
+        isNotEmpty,
+      );
     });
   });
 

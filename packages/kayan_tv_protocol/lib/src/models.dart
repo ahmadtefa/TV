@@ -772,6 +772,7 @@ class ScreenEvent {
   static const String usbChanged = 'usb.changed';
   static const String liveStarted = 'live.started';
   static const String liveStopped = 'live.stopped';
+  static const String uploadProgress = 'upload.progress';
   static const String log = 'log';
 
   /// Payload keys sit at the top level next to `type`, so a client can read
@@ -808,6 +809,76 @@ class ScreenEvent {
       return null;
     }
   }
+}
+
+/// One file on the flash drive, as `GET /api/v1/media` reports it.
+class MediaFileInfo {
+  const MediaFileInfo({
+    required this.file,
+    required this.bytes,
+    this.kind = MediaKind.image,
+  });
+
+  final String file;
+  final int bytes;
+  final MediaKind kind;
+
+  factory MediaFileInfo.fromJson(Map<String, Object?> json) => MediaFileInfo(
+        file: json['file'] as String? ?? '',
+        bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+        kind: json['kind'] == MediaKind.video.wire
+            ? MediaKind.video
+            : MediaKind.image,
+      );
+
+  Map<String, Object?> toJson() =>
+      {'file': file, 'bytes': bytes, 'kind': kind.wire};
+}
+
+/// What `GET /api/v1/media` answers: the files on the flash drive and the
+/// room left on it.
+class MediaListing {
+  const MediaListing({
+    required this.usbPresent,
+    required this.freeBytes,
+    required this.totalBytes,
+    this.files = const [],
+  });
+
+  final bool usbPresent;
+  final int freeBytes;
+  final int totalBytes;
+  final List<MediaFileInfo> files;
+
+  factory MediaListing.fromJson(Map<String, Object?> json) => MediaListing(
+        usbPresent: json['usbPresent'] as bool? ?? false,
+        freeBytes: (json['freeBytes'] as num?)?.toInt() ?? 0,
+        totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
+        files: [
+          for (final item in (json['media'] as List?) ?? const [])
+            MediaFileInfo.fromJson((item as Map).cast<String, Object?>()),
+        ],
+      );
+}
+
+/// What `POST /api/v1/space/check` answers: whether the flash drive has room
+/// for the content about to be sent, and the Arabic reason when it does not.
+class SpaceCheck {
+  const SpaceCheck({
+    required this.ok,
+    required this.freeBytes,
+    this.error = '',
+  });
+
+  final bool ok;
+  final int freeBytes;
+  final String error;
+
+  factory SpaceCheck.fromJson(Map<String, Object?> json) => SpaceCheck(
+        ok: json['ok'] as bool? ?? false,
+        freeBytes: (json['freeBytes'] as num?)?.toInt() ?? 0,
+        error: json['error'] as String? ?? '',
+      );
 }
 
 /// The screen's answer to `POST /api/v1/kiosk/exit`.
