@@ -40,8 +40,9 @@ abstract class ScreenServerDelegate {
   Future<void> stopLive();
 
   /// Leaves kiosk mode. Only the manager app may ask for this, after it has
-  /// checked its own password; the screen obeys without asking.
-  Future<void> exitKiosk();
+  /// checked its own password; the screen obeys without asking. Returns false
+  /// when the screen was not in kiosk mode.
+  Future<bool> exitKiosk();
 
   /// Clients connected or dropped, by kind ('display', 'manager', ...). Drives
   /// the "متصل ببرنامج العرض" and "متصل ببرنامج المدير" lights.

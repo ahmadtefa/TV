@@ -91,7 +91,11 @@ class _FakeDelegate implements ScreenServerDelegate {
   Future<void> stopLive() async => live = null;
 
   @override
-  Future<void> exitKiosk() async => kioskLeft = true;
+  Future<bool> exitKiosk() async {
+    if (kioskLeft) return false;
+    kioskLeft = true;
+    return true;
+  }
 
   @override
   void clientConnectionChanged(Map<String, int> connectedClients) =>

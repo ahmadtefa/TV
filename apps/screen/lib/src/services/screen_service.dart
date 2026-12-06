@@ -34,6 +34,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   Map<String, int> _clients = const {};
   String _bootError = '';
   bool _started = false;
+  bool _kioskActive = false;
 
   String get pin => _pin;
   String get localIp => _localIp;
@@ -100,6 +101,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
 
     await _device.setScreenOn(true);
     await _device.enterKiosk();
+    _kioskActive = true;
 
     notifyListeners();
   }
@@ -246,10 +248,13 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   }
 
   @override
-  Future<void> exitKiosk() async {
+  Future<bool> exitKiosk() async {
+    if (!_kioskActive) return false;
     await _device.exitKiosk();
+    _kioskActive = false;
     _bootError = 'الشاشة خرجت من الكشك بأمر من برنامج المدير';
     notifyListeners();
+    return true;
   }
 
   @override
