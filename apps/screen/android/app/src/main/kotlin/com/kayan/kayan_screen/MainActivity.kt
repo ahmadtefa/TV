@@ -47,16 +47,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    override fun onDestroy() {
-        try {
-            multicastLock?.release()
-        } catch (error: Exception) {
-            // Already released.
-        }
-        multicastLock = null
-        super.onDestroy()
-    }
-
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         holdMulticastLock()
         super.configureFlutterEngine(flutterEngine)
@@ -380,6 +370,12 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         stopRingtone()
+        try {
+            multicastLock?.release()
+        } catch (error: Exception) {
+            // Already released.
+        }
+        multicastLock = null
         super.onDestroy()
     }
 }
