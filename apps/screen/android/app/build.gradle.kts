@@ -29,6 +29,14 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        // Compress the native libraries so the APK can be handed over as a
+        // single small file; Android extracts them at install time.
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
