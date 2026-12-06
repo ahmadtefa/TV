@@ -25,11 +25,17 @@ subprojects {
 subprojects {
     plugins.withId("com.android.library") {
         val androidExtension = extensions.findByName("android") ?: return@withId
-        runCatching {
-            androidExtension.javaClass
-                .getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
-                .invoke(androidExtension, 36)
-        }
+        val classOfExtension = androidExtension.javaClass
+        classOfExtension.methods
+            .filter { method ->
+                method.parameterTypes.size == 1 &&
+                    (method.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                        method.parameterTypes[0] == java.lang.Integer::class.java) &&
+                    method.name.lowercase() in
+                    setOf("setcompilesdk", "compilesdkversion", "setcompilesdkversion")
+            }
+            .forEach { method -> runCatching { method.invoke(androidExtension, 36) } }
+        logger.lifecycle("kayan: ${project.path} Android library lifted to compileSdk 36")
         runCatching {
             val current = androidExtension.javaClass.getMethod("getNamespace")
                 .invoke(androidExtension)
