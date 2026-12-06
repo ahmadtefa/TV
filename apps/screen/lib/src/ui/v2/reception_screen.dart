@@ -261,15 +261,15 @@ class _ProductTile extends StatelessWidget {
                     ),
             ),
             Container(
-              height: 52,
+              constraints: const BoxConstraints(minHeight: 52),
               color: const Color(0xFFFFFFFF),
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Text(
                 product.name,
                 style: KayanDesign.productName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                softWrap: true,
               ),
             ),
           ],
@@ -394,26 +394,34 @@ class _NextList extends StatelessWidget {
           for (final item in items)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 128,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A1A1A),
-                      borderRadius: const BorderRadius.all(Radius.circular(8)),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFFFF),
+                  border: Border.all(color: KayanDesign.edge),
+                  borderRadius: const BorderRadius.all(Radius.circular(10)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 128,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1A1A1A),
+                        borderRadius: const BorderRadius.all(Radius.circular(8)),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      item.title,
-                      style: KayanDesign.nextList,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        item.title,
+                        style: KayanDesign.style(28, color: KayanDesign.ink),
+                        softWrap: true,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
         ],
@@ -457,9 +465,10 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                     child: AnimatedBuilder(
                       animation: _controller,
                       builder: (context, child) {
-                        final travel = constraints.maxWidth * 2;
+                        // Starts fully visible at the right edge and walks
+                        // out to the left, then repeats.
                         final offset =
-                            constraints.maxWidth - _controller.value * travel;
+                            -_controller.value * constraints.maxWidth * 2;
                         return Transform.translate(
                           offset: Offset(offset, 0),
                           child: child,

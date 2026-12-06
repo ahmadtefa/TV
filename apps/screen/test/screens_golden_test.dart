@@ -46,6 +46,25 @@ void main() {
     '12-kiosk-exit': both.copyWith(kioskExit: true),
     '12b-kiosk-exit-wrong-password':
         both.copyWith(kioskExit: true, kioskError: true),
+    // Long names: nothing is cut and nothing turns into «...».
+    '13-long-names': both.copyWith(
+      products: const [
+        ProductCard('زيت دوار الشمس عافية عبوة عائلية كبيرة',
+            Color(0xFFF3E2B8), IconData(0, fontFamily: 'MaterialIcons')),
+        ProductCard('صابون غسيل سائل برائحة الليمون للغسالات الأوتوماتيك',
+            Color(0xFFD8E4EC), IconData(0, fontFamily: 'MaterialIcons')),
+        ProductCard('أرز بسمتي هندي فاخر معبأ',
+            Color(0xFFEFE7D0), IconData(0, fontFamily: 'MaterialIcons')),
+        ProductCard('دقيق', Color(0xFFEDE6DC), IconData(0, fontFamily: 'MaterialIcons')),
+        ProductCard('شاي', Color(0xFFDDE7D6), IconData(0, fontFamily: 'MaterialIcons')),
+        ProductCard('سكر', Color(0xFFE8E0D2), IconData(0, fontFamily: 'MaterialIcons')),
+      ],
+      videos: const [
+        VideoCard('جولة في مخزن الأصناف الرئيسي بالدور الأرضي'),
+        VideoCard('تجهيز طلب عميل من فرع مدينة نصر الكبير'),
+        VideoCard('تحميل الشحنة'),
+      ],
+    ),
   };
 
   for (final entry in states.entries) {
