@@ -482,8 +482,10 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     notifyListeners();
   }
 
+  @override
   Future<void> setExitPassword(String value) async {
-    await _settings.setExitPassword(value);
+    await _settings.setExitPassword(value.trim());
+    notifyListeners();
   }
 
   Future<void> leaveKiosk() => _device.exitKiosk();

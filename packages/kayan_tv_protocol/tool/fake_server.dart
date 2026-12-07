@@ -72,6 +72,12 @@ class Fake implements ScreenServerDelegate {
   @override
   Future<void> setTicker(TickerConfig ticker) async {}
 
+  String exitPassword = '2468';
+
+  @override
+  Future<void> setExitPassword(String password) async =>
+      exitPassword = password;
+
   DisplayConfig _display = const DisplayConfig();
 
   @override

@@ -87,6 +87,12 @@ class _FakeDelegate implements ScreenServerDelegate {
   @override
   Future<void> setTicker(TickerConfig ticker) async {}
 
+  String exitPassword = '2468';
+
+  @override
+  Future<void> setExitPassword(String password) async =>
+      exitPassword = password;
+
   DisplayConfig _display = const DisplayConfig();
 
   @override
@@ -242,6 +248,55 @@ void main() {
     );
     expect(result.revision, 5);
     expect(delegate.lastManifest?.images.single.file, 'a.jpg');
+  });
+
+  test('only the manager can change the kiosk exit password', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final client = HttpClient();
+    addTearDown(client.close);
+    Future<(int, Map<String, Object?>)> post(String token, String body) async {
+      final request = await client.post(
+          '127.0.0.1', device.port, '/api/v1/kiosk/password');
+      request.headers.set('Authorization', 'Bearer $token');
+      request.headers.contentType = ContentType.json;
+      request.write(body);
+      final response = await request.close();
+      final text = await response.transform(utf8.decoder).join();
+      return (
+        response.statusCode,
+        jsonDecode(text) as Map<String, Object?>,
+      );
+    }
+
+    // Nobody paired yet.
+    final (unauthorized, _) = await post('nothing', '{"password":"9182"}');
+    expect(unauthorized, 401);
+    expect(delegate.exitPassword, '2468');
+
+    // A display client is not allowed to set the screen's lock.
+    final api =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(api.close);
+    await api.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
+    final (forbidden, forbiddenBody) =
+        await post('token-display', '{"password":"9182"}');
+    expect(forbidden, 403);
+    expect(forbiddenBody['error'], contains('برنامج المدير'));
+    expect(delegate.exitPassword, '2468');
+
+    // The manager changes it, and a short password is refused.
+    await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+    final (tooShort, _) = await post('token-manager', '{"password":"12"}');
+    expect(tooShort, 400);
+    final (ok, okBody) = await post('token-manager', '{"password":"9182"}');
+    expect(ok, 200);
+    expect(okBody['length'], 4);
+    expect(delegate.exitPassword, '9182');
   });
 
   test('manager call rings and the secretary answer resumes playback',

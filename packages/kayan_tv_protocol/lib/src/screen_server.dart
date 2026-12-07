@@ -31,6 +31,9 @@ abstract class ScreenServerDelegate {
 
   Future<void> setTicker(TickerConfig ticker);
 
+  /// Sets the password that leaves kiosk mode from the screen itself.
+  Future<void> setExitPassword(String password);
+
   /// Header on or off.
   DisplayConfig get display;
   Future<void> setDisplay(DisplayConfig display);
@@ -156,6 +159,9 @@ class KayanScreenServer {
       }
       // Kiosk exit has its own three answers (left kiosk / not in kiosk / not
       // paired as manager), so it is handled before the generic token gate.
+      if (request.method == 'POST' && path == '/api/v1/kiosk/password') {
+        return await _handleKioskPassword(request);
+      }
       if (request.method == 'POST' && path == '/api/v1/kiosk/exit') {
         return await _handleKioskExit(request);
       }
@@ -327,6 +333,41 @@ class KayanScreenServer {
     return await _json(request, 200, {
       'token': token,
       'device': delegate.device.toJson(),
+    });
+  }
+
+  /// `POST /api/v1/kiosk/password` — changes the password typed on the screen
+  /// to leave kiosk mode. The manager only: the password is the screen's lock,
+  /// so a display client must not be able to set it.
+  ///
+  /// 200 with the new length, 400 when the password is too short or too long,
+  /// 403 for a client that is not the manager, 401 when nobody is paired.
+  Future<void> _handleKioskPassword(HttpRequest request) async {
+    final authorized = _authorized(request, allowQueryToken: true);
+    if (!authorized) {
+      return await _json(request, 401, {
+        'error': 'محتاج ربط بالشاشة الأول (PIN)',
+        'fix': 'اربط برنامج المدير بالشاشة بكود الربط ثم أعد المحاولة.',
+      });
+    }
+    if (_clientKind(request) != 'manager') {
+      return await _json(request, 403, {
+        'error': 'تغيير كلمة سر الخروج من برنامج المدير بس',
+        'fix': 'استخدم توكن برنامج المدير (client: "manager") مش برنامج العرض.',
+      });
+    }
+    final body = await _readJson(request);
+    final password = (body['password'] as String? ?? '').trim();
+    if (password.length < 4 || password.length > 64) {
+      return await _json(request, 400, {
+        'error': 'كلمة السر لازم تكون من 4 لـ64 حرف',
+        'fix': 'ابعت كلمة سر أطول من 3 حروف وأقصر من 65.',
+      });
+    }
+    await delegate.setExitPassword(password);
+    return await _json(request, 200, {
+      'ok': true,
+      'length': password.length,
     });
   }
 
