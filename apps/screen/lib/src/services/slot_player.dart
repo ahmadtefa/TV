@@ -1,0 +1,209 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+import 'package:video_player/video_player.dart';
+
+/// One part of the screen playing its own files on its own clock.
+///
+/// Every slot is independent: a slot that is told to repeat stays on its first
+/// file, a slot that is told to advance moves to the next file when its time is
+/// up, and no slot waits for another. Nothing here ever stops on its own: a
+/// missing file is skipped, a broken one is skipped after a short attempt, and a
+/// slot with nothing to show keeps its place empty.
+class SlotPlayer extends ChangeNotifier {
+  SlotPlayer({
+    required this.spec,
+    required this.fileFor,
+    this.onNeedsRedraw,
+  });
+
+  final SlotSpec spec;
+
+  /// Where a media file name lives on the flash drive.
+  final File Function(String name) fileFor;
+
+  /// Called when the file on show changes, so the screen can rebuild.
+  final VoidCallback? onNeedsRedraw;
+
+  int _index = 0;
+  DateTime? _startedAt;
+  Timer? _imageTimer;
+  VideoPlayerController? _video;
+  bool _disposed = false;
+  final Set<String> _skipped = {};
+
+  int get index => _index;
+  DateTime? get startedAt => _startedAt;
+  VideoPlayerController? get video => _video;
+  bool get isEmpty => spec.files.isEmpty;
+  String? get file => spec.fileAt(_index);
+
+  /// True when the current file is a video that the player accepted.
+  bool get hasVideo => _video != null;
+
+  /// How far the current item got, in milliseconds.
+  int get positionMs {
+    final video = _video;
+    if (video != null && video.value.isInitialized) {
+      return video.value.position.inMilliseconds;
+    }
+    final at = _startedAt;
+    if (at == null) return 0;
+    return DateTime.now().difference(at).inMilliseconds;
+  }
+
+  /// Starts the clock. Safe to call more than once.
+  Future<void> start() async {
+    if (_disposed || isEmpty) return;
+    await _openCurrent();
+  }
+
+  /// Stops everything, for a manager call or a live session.
+  Future<void> pause() async {
+    _imageTimer?.cancel();
+    _imageTimer = null;
+    await _video?.pause();
+  }
+
+  /// Carries on from where it stopped.
+  Future<void> resume() async {
+    if (_disposed) return;
+    final video = _video;
+    if (video != null) {
+      await video.play();
+      _startedAt = DateTime.now();
+      return;
+    }
+    _startCurrentImageTimer();
+  }
+
+  Future<void> _openCurrent() async {
+    final name = file;
+    if (name == null) return;
+    _imageTimer?.cancel();
+    await _disposeVideo();
+    if (_disposed) return;
+    _startedAt = DateTime.now();
+    if (spec.kind == SlotKind.video) {
+      await _openVideo(name);
+    } else {
+      _startCurrentImageTimer();
+    }
+    onNeedsRedraw?.call();
+    notifyListeners();
+  }
+
+  void _startCurrentImageTimer() {
+    _imageTimer?.cancel();
+    _imageTimer = Timer(Duration(milliseconds: spec.intervalMs), _advance);
+  }
+
+  Future<void> _openVideo(String name) async {
+    final file = fileFor(name);
+    if (!file.existsSync()) {
+      _skipMissing(name);
+      return;
+    }
+    final controller = VideoPlayerController.file(file);
+    _video = controller;
+    try {
+      await controller.initialize();
+      if (_disposed) return;
+      await controller.setLooping(spec.play == SlotMode.repeat);
+      await controller.play();
+      // A clip that ends is the slot's own cue to move on. The watchdog covers
+      // a player that never reports the end (a share that went away, a file
+      // the decoder gave up on).
+      controller.addListener(_onVideoTick);
+      _videoWatchdog = Timer(
+        controller.value.duration + const Duration(seconds: 5),
+        _advance,
+      );
+    } on Object {
+      _skipBroken(name);
+    }
+  }
+
+  Timer? _videoWatchdog;
+
+  void _onVideoTick() {
+    final video = _video;
+    if (video == null || !video.value.isInitialized) return;
+    if (video.value.isCompleted || video.value.hasError) {
+      if (video.value.hasError) {
+        _skipBroken(file ?? '');
+        return;
+      }
+      _advance();
+    }
+  }
+
+  void _advance() {
+    if (_disposed) return;
+    _imageTimer?.cancel();
+    _videoWatchdog?.cancel();
+    _index = spec.nextIndex(_index);
+    unawaited(_openCurrent());
+  }
+
+  void _skipMissing(String name) {
+    _skip(name);
+  }
+
+  void _skipBroken(String name) {
+    _skip(name);
+  }
+
+  /// Drops a file that will not play and moves to the next one, without ever
+  /// spinning on the same broken file.
+  void _skip(String name) {
+    if (name.isEmpty) return;
+    _skipped.add(name);
+    if (_skipped.length >= spec.files.length) {
+      // Everything in this slot failed: keep the place empty instead of
+      // looping on files that do not work.
+      _index = 0;
+      _imageTimer?.cancel();
+      onNeedsRedraw?.call();
+      notifyListeners();
+      return;
+    }
+    _advance();
+  }
+
+  Future<void> _disposeVideo() async {
+    _videoWatchdog?.cancel();
+    _videoWatchdog = null;
+    final video = _video;
+    _video = null;
+    if (video == null) return;
+    video.removeListener(_onVideoTick);
+    await video.dispose();
+  }
+
+  /// What the manager sees in `nowPlaying`.
+  Map<String, Object?> nowPlaying() => {
+        'slotId': spec.id,
+        'file': file ?? '',
+        'index': _index,
+        'count': spec.files.length,
+        'positionMs': positionMs,
+        'startedAt': _startedAt?.toUtc().toIso8601String() ?? '',
+      };
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _imageTimer?.cancel();
+    _videoWatchdog?.cancel();
+    final video = _video;
+    _video = null;
+    if (video != null) {
+      video.removeListener(_onVideoTick);
+      unawaited(video.dispose());
+    }
+    super.dispose();
+  }
+}
