@@ -39,8 +39,9 @@ class KayanDesign {
   static const double sideMargin = 32;
   static const double bottomMargin = 26;
 
-  /// Tajawal ships one file per weight, so the weight picks the nearest
-  /// declared file instead of a variation axis.
+  /// Every bundled family ships one file per weight, so the weight picks the
+  /// nearest declared file instead of a variation axis. [family] is the name
+  /// the manager asked for, resolved through `KayanFonts`.
   static TextStyle style(
     double size, {
     int weight = 400,
@@ -49,7 +50,7 @@ class KayanDesign {
     String? family,
   }) =>
       TextStyle(
-        fontFamily: font,
+        fontFamily: family ?? font,
         fontSize: size,
         height: height,
         color: color,

@@ -74,7 +74,26 @@ void main() {
           freeBytes: 15000,
         ),
       ];
-      expect(MediaStore.pickBest(volumes)?.path, '/storage/emulated/0');
+      // The device's own memory is never used for the manager's files, so a
+      // read-only flash drive means no storage at all.
+      expect(MediaStore.pickBest(volumes), isNull);
+    });
+
+    test('a writable flash drive wins over the device memory', () {
+      const volumes = [
+        StorageVolume(
+          path: '/storage/emulated/0',
+          totalBytes: 64000,
+          freeBytes: 63000,
+        ),
+        StorageVolume(
+          path: '/storage/1A2B-3C4D',
+          removable: true,
+          totalBytes: 16000,
+          freeBytes: 15000,
+        ),
+      ];
+      expect(MediaStore.pickBest(volumes)?.path, '/storage/1A2B-3C4D');
     });
 
     test('returns nothing when no volume accepts writes', () {

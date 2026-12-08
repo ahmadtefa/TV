@@ -381,11 +381,11 @@ class ScreenView {
   static const String usbMissingTitle =
       'المشكلة: الفلاشة غير موجودة في مدخل الشاشة.';
   static const String usbMissingFix =
-      'طريقة التصحيح: تركيب فلاشة في مدخل الشاشة، والشاشة هتلقطها لوحدها في أقل من دقيقة.';
+      'طريقة التصحيح: تركيب فلاشة في مدخل الشاشة، والشاشة هتلقطها لوحدها في أقل من دقيقة. '
+      'الشاشة مش بتخزن أي صورة أو فيديو على الذاكرة الداخلية، فلازم فلاشة.';
 
-  /// Status-bar line while the screen runs on the device's own storage.
-  static const String internalStorageNote =
-      'الشاشة شغالة على الذاكرة الداخلية — ركّب فلاشة';
+  /// Status-bar line while there is no flash drive to store the content on.
+  static const String internalStorageNote = 'مفيش فلاشة — مفيش تخزين داخلي';
 
   static const String usbFullTitle =
       'المشكلة: المساحة على الفلاشة مش كافية للمحتوى الجديد.';

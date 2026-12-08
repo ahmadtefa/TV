@@ -502,7 +502,11 @@ class TickerConfig {
         .clamp(0.0, 1.0 - width)
         .toDouble();
     final y = ((json['y'] as num?)?.toDouble() ?? current.y).clamp(0.0, 1.0).toDouble();
-    final family = (json['fontFamily'] as String?) ?? current.fontFamily;
+    // The ticker endpoint calls it `fontFamily`; the show manifest calls the
+    // same thing `font`. Both are read, so a family sent either way lands.
+    final family = (json['fontFamily'] as String?) ??
+        (json['font'] as String?) ??
+        current.fontFamily;
     return TickerConfig(
       enabled: json.containsKey('enabled')
           ? (json['enabled'] as bool? ?? current.enabled)
@@ -527,8 +531,9 @@ class TickerConfig {
       bold: json.containsKey('tickerBold')
           ? (json['tickerBold'] as bool? ?? current.bold)
           : current.bold,
-      fontFamily:
-          fontFamilies.contains(family) ? family : defaultFontFamily,
+      // A family the screen does not have is kept as sent: the screen decides
+      // what it can draw, and the manager can see which name it asked for.
+      fontFamily: family.trim().isEmpty ? defaultFontFamily : family.trim(),
       fontSize: fontSize.clamp(minFontSize, maxFontSize),
       x: x,
       y: y,
@@ -929,6 +934,7 @@ class PlaylistManifest {
     this.shadow = true,
     this.schedule = const [],
     this.power = const PowerSchedule(),
+    this.font = '',
     this.sentBy = '',
     this.sentAt,
   });
@@ -957,6 +963,11 @@ class PlaylistManifest {
   static const String defaultBackgroundColor = '#FFFFFF';
   final List<ScheduleSlot> schedule;
   final PowerSchedule power;
+
+  /// The family the show itself asks for, when the client sends `font` at the
+  /// top of the manifest instead of inside the ticker. Empty means the ticker's
+  /// own choice stands.
+  final String font;
 
   /// Name of the person who sent it ("أحمد" / "السكرتيرة").
   final String sentBy;
@@ -1139,6 +1150,7 @@ class PlaylistManifest {
         'shadow': shadow,
         'schedule': schedule.map((slot) => slot.toJson()).toList(),
         'power': power.toJson(),
+        'font': font,
         'sentBy': sentBy,
         'sentAt': sentAt?.toUtc().toIso8601String(),
       };
@@ -1158,6 +1170,7 @@ class PlaylistManifest {
         videos: (json['videos'] as List<Object?>? ?? const [])
             .map((e) => MediaItem.fromJson((e as Map).cast<String, Object?>()))
             .toList(),
+        font: (json['font'] as String?) ?? '',
         ticker: json['ticker'] == null
             ? const TickerConfig(enabled: false)
             : TickerConfig.fromJson(
@@ -1192,6 +1205,9 @@ class PlaylistManifest {
     TickerConfig? ticker,
     List<ScheduleSlot>? schedule,
     PowerSchedule? power,
+    RingConfig? ring,
+    String? backgroundColor,
+    bool? shadow,
   }) =>
       PlaylistManifest(
         playlistId: playlistId,
@@ -1203,6 +1219,10 @@ class PlaylistManifest {
         ticker: ticker ?? this.ticker,
         schedule: schedule ?? this.schedule,
         power: power ?? this.power,
+        ring: ring ?? this.ring,
+        backgroundColor: backgroundColor ?? this.backgroundColor,
+        shadow: shadow ?? this.shadow,
+        font: font,
         sentBy: sentBy,
         sentAt: sentAt,
       );

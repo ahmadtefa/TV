@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'device_channel.dart';
 
@@ -68,16 +67,17 @@ class MediaStore extends ChangeNotifier {
       _scanned.isEmpty ? 'مش شايفة أي مكان تخزين' : 'شايفة ${_scanned.length} مكان تخزين';
 
   /// Picks the flash drive: a writable removable volume with room on it,
-  /// largest free space first, then any writable volume. A mounted drive that
-  /// came back read-only is skipped instead of failing the whole scan.
+  /// largest free space first. The screen's own memory is never chosen, even
+  /// when it is the only writable place: everything the manager sends belongs
+  /// on the flash drive that stays in the screen, and a file that quietly
+  /// landed inside the device would be invisible to whoever swaps the drive.
   static StorageVolume? pickBest(List<StorageVolume> volumes) {
     StorageVolume? best;
     for (final volume in volumes) {
+      if (!volume.removable) continue;
       if (!volume.writable || volume.path.isEmpty) continue;
       if (volume.totalBytes <= 0) continue;
-      final better = best == null ||
-          (volume.removable && !best.removable) ||
-          (volume.removable == best.removable && volume.freeBytes > best.freeBytes);
+      final better = best == null || volume.freeBytes > best.freeBytes;
       if (better) best = volume;
     }
     return best;
@@ -123,7 +123,7 @@ class MediaStore extends ChangeNotifier {
     _scanned = volumes;
     final best = pickBest(volumes);
     if (best == null) {
-      await _useFallback('الفلاشة مش راكبة — الشاشة شغالة على الذاكرة الداخلية');
+      await _useFallback(noFlashReason);
       return;
     }
     final root = Directory('${best.path}/KayanTV');
@@ -144,28 +144,19 @@ class MediaStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Keeps the screen working with its own storage when the flash drive is
-  /// pulled out or the device refuses to mount it.
+  /// What the screen says when there is no flash drive to write to.
+  static const String noFlashReason =
+      'الفلاشة مش راكبة — الشاشة مش بتخزن على الذاكرة الداخلية';
+
+  /// No flash drive means no storage. The screen says so plainly instead of
+  /// quietly keeping the manager's files inside the device.
   Future<void> _useFallback(String reason) async {
-    try {
-      final base = await getApplicationSupportDirectory();
-      final root = Directory('${base.path}/KayanTV');
-      await Directory('${root.path}/media').create(recursive: true);
-      await Directory('${root.path}/incoming').create(recursive: true);
-      _root = root.path;
-      _volume = null;
-      _fallback = true;
-      _freeBytes = 0;
-      _totalBytes = 0;
-      _error = reason;
-    } on Object catch (error) {
-      _root = null;
-      _volume = null;
-      _fallback = false;
-      _freeBytes = 0;
-      _totalBytes = 0;
-      _error = 'مفيش مكان أكتب عليه: $error';
-    }
+    _root = null;
+    _volume = null;
+    _fallback = true;
+    _freeBytes = 0;
+    _totalBytes = 0;
+    _error = reason;
     notifyListeners();
   }
 
@@ -176,7 +167,7 @@ class MediaStore extends ChangeNotifier {
   Future<void> saveUpload(String name, Stream<List<int>> data) async {
     final incoming = incomingDir;
     if (incoming == null) {
-      throw StateError('الفلاشة مش راكبة');
+      throw StateError(noFlashReason);
     }
     await incoming.create(recursive: true);
     final partial = File('${incoming.path}/$name.part');
@@ -195,7 +186,7 @@ class MediaStore extends ChangeNotifier {
     final media = mediaDir;
     final incoming = incomingDir;
     if (media == null || incoming == null) {
-      throw StateError('الفلاشة مش راكبة');
+      throw StateError(noFlashReason);
     }
     final wanted = manifest.allItems.map((item) => item.file).toSet();
     final saved = <String>[];

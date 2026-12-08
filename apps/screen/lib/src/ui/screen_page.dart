@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../services/screen_service.dart';
 import 'v2/design.dart';
+import 'v2/fonts.dart';
 import 'v2/reception_screen.dart';
 import 'v2/screen_state.dart';
 
@@ -179,7 +180,13 @@ class _ScreenPageState extends State<ScreenPage> {
       tickerLeftToRight: manifest.ticker.direction == TickerDirection.ltr,
       tickerBackground: manifest.ticker.background,
       tickerColor: manifest.ticker.color,
-      tickerFontFamily: manifest.ticker.fontFamily,
+      tickerFontFamily: KayanFonts.resolve(
+            manifest.font.trim().isNotEmpty &&
+                    manifest.ticker.fontFamily == TickerConfig.defaultFontFamily
+                ? manifest.font
+                : manifest.ticker.fontFamily,
+          ) ??
+          KayanFonts.fallback,
       tickerFontSize: manifest.ticker.fontSize,
       tickerBold: manifest.ticker.bold,
       tickerSpeed: manifest.ticker.speed,

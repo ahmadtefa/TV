@@ -60,10 +60,30 @@ void main() {
       });
       expect(ticker.background, TickerConfig.defaultBackground);
       expect(ticker.color, TickerConfig.defaultColor);
-      expect(ticker.fontFamily, TickerConfig.defaultFontFamily);
+      // A family the screen does not have is kept as sent, so the manager can
+      // see which name it asked for; the screen falls back to its own face.
+      expect(ticker.fontFamily, 'Comic Sans');
       expect(ticker.fontSize, TickerConfig.maxFontSize);
       expect(ticker.speed, TickerConfig.maxSpeed);
       expect(ticker.direction, TickerDirection.rtl);
+    });
+
+    test('the family arrives as fontFamily or as font', () {
+      expect(
+        TickerConfig.fromJson({'fontFamily': 'Cairo'}).fontFamily,
+        'Cairo',
+      );
+      expect(TickerConfig.fromJson({'font': 'Noto Kufi Arabic'}).fontFamily,
+          'Noto Kufi Arabic');
+      expect(TickerConfig.fromJson({'fontFamily': '  '}).fontFamily,
+          TickerConfig.defaultFontFamily,
+          reason: 'اسم فاضي يبقى الافتراضي');
+      expect(
+        TickerConfig.fromJson({'font': 'Rubik', 'fontFamily': 'Cairo'})
+            .fontFamily,
+        'Cairo',
+        reason: 'fontFamily هي الاسم الرسمي وبتغلب',
+      );
     });
 
     test('a wide ticker is pulled back inside the screen', () {

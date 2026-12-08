@@ -1,7 +1,7 @@
 name: kayan_screen
 description: شاشة الريسبشن — تطبيق أندرويد كشك يعرض صور وفيديو منتجات كيان.
 publish_to: 'none'
-version: 0.1.0+6300
+version: 0.1.0+6400
 
 environment:
   sdk: ^3.6.0
@@ -27,6 +27,7 @@ flutter:
   assets:
     - assets/
     - assets/brand/
+    - assets/fonts/
   fonts:
     # Tajawal (SIL Open Font License) is the Arabic face of the screen: it is
     # legible from 3-5 metres and ships the weights the design uses.
@@ -49,6 +50,58 @@ flutter:
         - asset: assets/fonts/Almarai-Regular.ttf
           weight: 400
         - asset: assets/fonts/Almarai-Bold.ttf
+          weight: 700
+    # The Arabic families the manager program offers. Each ships a regular and
+    # a bold file, so the bold switch really picks a heavier face instead of a
+    # synthesised one. All ten are SIL Open Font License; the licence files sit
+    # next to them in assets/fonts/.
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700
+    - family: Changa
+      fonts:
+        - asset: assets/fonts/Changa-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Changa-Bold.ttf
+          weight: 700
+    - family: El Messiri
+      fonts:
+        - asset: assets/fonts/ElMessiri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ElMessiri-Bold.ttf
+          weight: 700
+    - family: Reem Kufi
+      fonts:
+        - asset: assets/fonts/ReemKufi-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ReemKufi-Bold.ttf
+          weight: 700
+    - family: Noto Kufi Arabic
+      fonts:
+        - asset: assets/fonts/NotoKufiArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoKufiArabic-Bold.ttf
+          weight: 700
+    - family: Noto Naskh Arabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoNaskhArabic-Bold.ttf
+          weight: 700
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/Rubik-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Rubik-Bold.ttf
+          weight: 700
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Amiri-Bold.ttf
           weight: 700
     # Noto Sans Arabic — the identity font from spec 709 v2.3, one variable
     # file covering every weight through font variations.
