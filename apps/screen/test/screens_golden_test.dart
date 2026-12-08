@@ -13,9 +13,15 @@ import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 /// can be looked at as an image.
 /// A solid-colour picture on disk, so the parts layout can be looked at with
 /// something in it instead of black rectangles.
-String _solidPng(Directory dir, String name, int red, int green, int blue) {
-  const width = 32;
-  const height = 18;
+String _solidPng(
+  Directory dir,
+  String name,
+  int red,
+  int green,
+  int blue, {
+  int width = 32,
+  int height = 18,
+}) {
   final raw = BytesBuilder();
   for (var y = 0; y < height; y++) {
     raw.addByte(0);
@@ -74,6 +80,18 @@ List<int> _be32(int value) => [
       (value >> 8) & 0xFF,
       value & 0xFF,
     ];
+
+/// A tall picture, the shape a phone takes: it is what shows the difference
+/// between a part that keeps the whole picture and one that fills and crops.
+final String portraitPicture = _solidPng(
+  Directory.systemTemp.createTempSync('kayan-portrait'),
+  'tall.png',
+  0xC9,
+  0x6B,
+  0x8F,
+  width: 30,
+  height: 60,
+);
 
 final List<String> slotPictures = () {
   final dir = Directory.systemTemp.createTempSync('kayan-goldens');
@@ -161,6 +179,33 @@ void main() {
     '36-slots-contain': both.copyWith(
       slots: parts(count: 2, fit: SlotFit.contain),
       arrangement: Arrangement.columns,
+    ),
+    // The same tall picture in a 16:9 part: `cover` fills the part and crops
+    // its top and bottom, `contain` keeps it whole on black. Cover is captured
+    // first so the file is decoded before the second state is drawn.
+    '41-fit-cover-portrait': both.copyWith(
+      slots: [
+        SlotView(
+          id: 'slot-1',
+          title: 'صورة طولية',
+          imagePath: portraitPicture,
+          fit: SlotFit.cover,
+          count: 1,
+        ),
+      ],
+      arrangement: Arrangement.single,
+    ),
+    '42-fit-contain-portrait': both.copyWith(
+      slots: [
+        SlotView(
+          id: 'slot-1',
+          title: 'صورة طولية',
+          imagePath: portraitPicture,
+          fit: SlotFit.contain,
+          count: 1,
+        ),
+      ],
+      arrangement: Arrangement.single,
     ),
     // A part the device could not decode names its file on the screen instead
     // of staying black with no explanation.
@@ -308,8 +353,11 @@ void main() {
           ),
         ),
       );
-      // The logo is decoded off the fake clock, so give the real event loop a
-      // moment to finish the codecs before the frame is captured.
+      // Build once more before capturing: a picture whose first decode is
+      // still in flight on the very first frame would leave its part black,
+      // and the second build paints it from the cache on every run.
+      await tester.pump();
+
       // The logo and the part pictures are decoded off the fake clock, so give
       // the real event loop a few rounds to finish the codecs before the frame
       // is captured.

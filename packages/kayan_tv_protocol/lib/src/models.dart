@@ -163,8 +163,12 @@ enum SlotFit {
 
   final String wire;
 
-  static SlotFit fromWire(String? value) =>
-      value == 'contain' ? SlotFit.contain : SlotFit.cover;
+  static SlotFit fromWire(String? value) {
+    // Case and spacing are the manager's business, not a reason to ignore the
+    // choice: "Contain", " contain " and "CONTAIN" all mean the same thing.
+    final clean = (value ?? '').trim().toLowerCase();
+    return clean == 'contain' ? SlotFit.contain : SlotFit.cover;
+  }
 }
 
 /// One part of the screen: its own files, its own order, its own behaviour.
@@ -180,6 +184,7 @@ class SlotSpec {
     this.play = SlotMode.next,
     this.intervalMs = kDefaultImageIntervalMs,
     this.fit = SlotFit.cover,
+    this.fitGiven = true,
     this.rotation = 0,
   });
 
@@ -194,6 +199,10 @@ class SlotSpec {
   /// How long one image stays, in milliseconds.
   final int intervalMs;
   final SlotFit fit;
+
+  /// True when the part named its own fit. A part that did not takes the
+  /// layout's fit instead of quietly staying on cover.
+  final bool fitGiven;
 
   /// Quarter turns clockwise for the pictures in this part: 0, 90, 180 or 270.
   final int rotation;
@@ -239,6 +248,7 @@ class SlotSpec {
         intervalMs: (json['intervalMs'] as num?)?.toInt() ??
             kDefaultImageIntervalMs,
         fit: SlotFit.fromWire(json['fit'] as String?),
+        fitGiven: json.containsKey('fit'),
         rotation: (json['rotation'] as num?)?.toInt() ?? 0,
       );
 
@@ -249,6 +259,7 @@ class SlotSpec {
     SlotMode? play,
     int? intervalMs,
     SlotFit? fit,
+    int? rotation,
   }) =>
       SlotSpec(
         id: id ?? this.id,
@@ -257,6 +268,8 @@ class SlotSpec {
         play: play ?? this.play,
         intervalMs: intervalMs ?? this.intervalMs,
         fit: fit ?? this.fit,
+        fitGiven: fitGiven,
+        rotation: rotation ?? this.rotation,
       );
 }
 
@@ -1105,7 +1118,15 @@ class PlaylistManifest {
   /// the image panes in order.
   List<SlotSpec> get effectiveSlots {
     final spec = effectiveLayout;
-    if (spec.slots.isNotEmpty) return spec.slots;
+    if (spec.slots.isNotEmpty) {
+      // A part that names no fit of its own takes the layout's: a manager that
+      // says `contain` once, at the top of the layout, gets it on every part
+      // instead of silently keeping cover.
+      return [
+        for (final slot in spec.slots)
+          slot.fitGiven ? slot : slot.copyWith(fit: spec.fit),
+      ];
+    }
     // The client speaks the new shape and sent nothing on purpose: the screen
     // waits instead of falling back to the old counts.
     if (spec.explicitSlots) return const [];

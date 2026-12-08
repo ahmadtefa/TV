@@ -640,6 +640,32 @@ void main() {
         reason: 'الـfit بيلف مع المانيفست ويرجع زي ما هو');
   });
 
+  test('الجزء اللي مش بيحدد fit بياخد fit اللوحة، واللي بيحدد بيفضل على كلامه', () {
+    final manifest = PlaylistManifest.fromJson({
+      'playlistId': 'pl-fit-inherit',
+      'layout': {
+        'id': 'custom',
+        'fit': 'contain',
+        'slots': [
+          {'id': 'slot-1', 'kind': 'images', 'files': ['a.jpg']},
+          {'id': 'slot-2', 'kind': 'images', 'files': ['b.jpg'], 'fit': 'cover'},
+        ],
+      },
+    });
+    final slots = manifest.effectiveSlots;
+    expect(slots.first.fit, SlotFit.contain,
+        reason: 'مفيش fit على الجزء، فبياخد بتاع اللوحة');
+    expect(slots.last.fit, SlotFit.cover,
+        reason: 'الجزء اللي قال cover بيفضل cover');
+  });
+
+  test('اسم الـfit بيتقري بحروف كبيرة ومسافات', () {
+    expect(SlotFit.fromWire('Contain'), SlotFit.contain);
+    expect(SlotFit.fromWire(' CONTAIN '), SlotFit.contain);
+    expect(SlotFit.fromWire('Cover'), SlotFit.cover);
+    expect(SlotFit.fromWire(null), SlotFit.cover);
+  });
+
   test('الدورة بقت على كل جزء لوحده: مفيش جمع مدد', () {
     final manifest = PlaylistManifest.fromJson({
       'playlistId': 'pl-cycle',
