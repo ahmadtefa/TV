@@ -62,6 +62,8 @@ class ScreenView {
     this.arrangement = Arrangement.single,
     this.gap = 12,
     this.online = true,
+    this.backgroundColor = const Color(0xFFFFFFFF),
+    this.shadow = true,
     this.products = demoProducts,
     this.videos = demoVideos,
     this.nowVideo = 0,
@@ -73,6 +75,7 @@ class ScreenView {
     this.tickerColor = '#FFFFFF',
     this.tickerFontFamily = 'Tajawal',
     this.tickerFontSize = 30,
+    this.tickerBold = false,
     this.tickerSpeed = 60,
     this.tickerX = 0,
     this.tickerY = 1,
@@ -120,6 +123,12 @@ class ScreenView {
   /// Space between the parts, in logical pixels.
   final int gap;
   final bool online;
+
+  /// The screen's own background, behind the parts and in the margins.
+  final Color backgroundColor;
+
+  /// Soft shadows behind light text, so it stays readable over a bright photo.
+  final bool shadow;
   final List<ProductCard> products;
   final List<VideoCard> videos;
   final int nowVideo;
@@ -135,6 +144,7 @@ class ScreenView {
   final String tickerColor;
   final String tickerFontFamily;
   final int tickerFontSize;
+  final bool tickerBold;
 
   /// Logical pixels per second.
   final int tickerSpeed;
@@ -215,6 +225,8 @@ class ScreenView {
     List<ProductCard>? products,
     List<VideoCard>? videos,
     bool? online,
+    Color? backgroundColor,
+    bool? shadow,
     bool? callActive,
     String? callFrom,
     bool? receiving,
@@ -244,6 +256,7 @@ class ScreenView {
     String? tickerColor,
     String? tickerFontFamily,
     int? tickerFontSize,
+    bool? tickerBold,
     int? tickerSpeed,
     double? tickerX,
     double? tickerY,
@@ -259,6 +272,8 @@ class ScreenView {
         arrangement: arrangement ?? this.arrangement,
         gap: gap ?? this.gap,
         online: online ?? this.online,
+        backgroundColor: backgroundColor ?? this.backgroundColor,
+        shadow: shadow ?? this.shadow,
         products: products ?? this.products,
         videos: videos ?? this.videos,
         nowVideo: nowVideo,
@@ -270,6 +285,7 @@ class ScreenView {
         tickerColor: tickerColor ?? this.tickerColor,
         tickerFontFamily: tickerFontFamily ?? this.tickerFontFamily,
         tickerFontSize: tickerFontSize ?? this.tickerFontSize,
+        tickerBold: tickerBold ?? this.tickerBold,
         tickerSpeed: tickerSpeed ?? this.tickerSpeed,
         tickerX: tickerX ?? this.tickerX,
         tickerY: tickerY ?? this.tickerY,

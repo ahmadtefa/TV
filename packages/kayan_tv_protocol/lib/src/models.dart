@@ -383,6 +383,7 @@ class TickerConfig {
     this.color = defaultColor,
     this.fontFamily = defaultFontFamily,
     this.fontSize = defaultFontSize,
+    this.bold = false,
     this.x = 0,
     this.y = 1,
     this.width = 1,
@@ -411,6 +412,9 @@ class TickerConfig {
 
   /// Text size in logical pixels, 18 to 60.
   final int fontSize;
+
+  /// Heavier letterforms for the ticker line.
+  final bool bold;
 
   /// Where the ticker sits, as fractions of the screen: [x] is the left edge
   /// (0 = left, 1 = right), [y] is the top edge, and [width] is how much of
@@ -456,10 +460,11 @@ class TickerConfig {
         'text': text,
         'speed': speed,
         'direction': direction.json,
-        'background': background,
-        'color': color,
+        'tickerBackgroundColor': background,
+        'tickerTextColor': color,
         'fontFamily': fontFamily,
         'fontSize': fontSize,
+        'tickerBold': bold,
         'x': x,
         'y': y,
         'width': width,
@@ -495,10 +500,21 @@ class TickerConfig {
       direction: json.containsKey('direction')
           ? TickerDirection.fromJson(json['direction'])
           : current.direction,
+      // The manager's current names; the old `background` and `color` are
+      // still read so a program built before the rename keeps working.
       background: _validBackground(
-        (json['background'] as String?) ?? current.background,
+        (json['tickerBackgroundColor'] as String?) ??
+            (json['background'] as String?) ??
+            current.background,
       ),
-      color: _validColor((json['color'] as String?) ?? current.color),
+      color: _validColor(
+        (json['tickerTextColor'] as String?) ??
+            (json['color'] as String?) ??
+            current.color,
+      ),
+      bold: json.containsKey('tickerBold')
+          ? (json['tickerBold'] as bool? ?? current.bold)
+          : current.bold,
       fontFamily:
           fontFamilies.contains(family) ? family : defaultFontFamily,
       fontSize: fontSize.clamp(minFontSize, maxFontSize),
@@ -517,6 +533,7 @@ class TickerConfig {
     String? color,
     String? fontFamily,
     int? fontSize,
+    bool? bold,
     double? x,
     double? y,
     double? width,
@@ -530,6 +547,7 @@ class TickerConfig {
         color: color ?? this.color,
         fontFamily: fontFamily ?? this.fontFamily,
         fontSize: fontSize ?? this.fontSize,
+        bold: bold ?? this.bold,
         x: x ?? this.x,
         y: y ?? this.y,
         width: width ?? this.width,
@@ -887,6 +905,9 @@ class PlaylistManifest {
     this.images = const [],
     this.videos = const [],
     this.ticker = const TickerConfig(enabled: false),
+    this.ring = const RingConfig(),
+    this.backgroundColor = defaultBackgroundColor,
+    this.shadow = true,
     this.schedule = const [],
     this.power = const PowerSchedule(),
     this.sentBy = '',
@@ -902,6 +923,19 @@ class PlaylistManifest {
   final List<MediaItem> images;
   final List<MediaItem> videos;
   final TickerConfig ticker;
+
+  /// How a manager call rings on this screen.
+  final RingConfig ring;
+
+  /// The screen's own background, behind the parts, in the margins and in the
+  /// gap between them, as `#RRGGBB` or `#AARRGGBB`.
+  final String backgroundColor;
+
+  /// A soft shadow behind the ticker text and the panel titles, so light text
+  /// stays readable over a bright picture.
+  final bool shadow;
+
+  static const String defaultBackgroundColor = '#FFFFFF';
   final List<ScheduleSlot> schedule;
   final PowerSchedule power;
 
@@ -1072,6 +1106,9 @@ class PlaylistManifest {
         'images': images.map((item) => item.toJson()).toList(),
         'videos': videos.map((item) => item.toJson()).toList(),
         'ticker': ticker.toJson(),
+        'ring': ring.toJson(),
+        'backgroundColor': backgroundColor,
+        'shadow': shadow,
         'schedule': schedule.map((slot) => slot.toJson()).toList(),
         'power': power.toJson(),
         'sentBy': sentBy,
@@ -1098,6 +1135,12 @@ class PlaylistManifest {
             : TickerConfig.fromJson(
                 (json['ticker'] as Map).cast<String, Object?>(),
               ),
+        ring: json['ring'] == null
+            ? const RingConfig()
+            : RingConfig.fromJson((json['ring'] as Map).cast<String, Object?>()),
+        backgroundColor:
+            (json['backgroundColor'] as String?) ?? defaultBackgroundColor,
+        shadow: json['shadow'] as bool? ?? true,
         schedule: (json['schedule'] as List<Object?>? ?? const [])
             .map(
               (e) => ScheduleSlot.fromJson((e as Map).cast<String, Object?>()),
@@ -1197,6 +1240,64 @@ class SlotNowPlaying {
       );
 }
 
+/// How a manager call rings on the screen.
+///
+/// The manager sets the switch and the level; the screen rings until someone
+/// answers, the call ends, or [seconds] runs out.
+class RingConfig {
+  const RingConfig({
+    this.enabled = true,
+    this.volume = defaultVolume,
+    this.seconds = defaultSeconds,
+  });
+
+  /// False keeps the call visual only, with no sound at all.
+  final bool enabled;
+
+  /// 0 to 100. Zero is silent even when [enabled] is true.
+  final int volume;
+
+  /// Longest ring, in seconds, whatever the call's own timeout says.
+  final int seconds;
+
+  static const int minVolume = 0;
+  static const int maxVolume = 100;
+  static const int minSeconds = 1;
+  static const int maxSeconds = 120;
+  static const int defaultVolume = 80;
+  static const int defaultSeconds = 45;
+
+  /// The same settings with every value inside its range, so a manager that
+  /// sends 150 or 0 seconds still gets a ring that behaves.
+  RingConfig get normalized => RingConfig(
+        enabled: enabled,
+        volume: volume.clamp(minVolume, maxVolume),
+        seconds: seconds.clamp(minSeconds, maxSeconds),
+      );
+
+  Map<String, Object?> toJson() => {
+        'enabled': enabled,
+        'volume': volume,
+        'seconds': seconds,
+      };
+
+  factory RingConfig.fromJson(Map<String, Object?> json) => RingConfig(
+        enabled: json['enabled'] as bool? ?? true,
+        volume: (json['volume'] as num?)?.toInt() ?? defaultVolume,
+        seconds: (json['seconds'] as num?)?.toInt() ?? defaultSeconds,
+      ).normalized;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RingConfig &&
+      other.enabled == enabled &&
+      other.volume == volume &&
+      other.seconds == seconds;
+
+  @override
+  int get hashCode => Object.hash(enabled, volume, seconds);
+}
+
 class ScreenStatus {
   const ScreenStatus({
     this.mode = PlayMode.both,
@@ -1218,6 +1319,7 @@ class ScreenStatus {
     this.brightness = kDefaultBrightness,
     this.updatedAt,
     this.nowPlaying = const [],
+    this.ring = const RingConfig(),
   });
 
   final PlayMode mode;
@@ -1245,6 +1347,9 @@ class ScreenStatus {
   final String liveTitle;
   final String liveFrom;
 
+  /// The ring settings the screen is running with.
+  final RingConfig ring;
+
   /// One entry per part that has something in it, in screen order.
   final List<SlotNowPlaying> nowPlaying;
 
@@ -1270,6 +1375,7 @@ class ScreenStatus {
         'callId': callId,
         'revision': revision,
         'ticker': ticker.toJson(),
+        'ring': ring.toJson(),
         'error': error,
         'liveTitle': liveTitle,
         'liveFrom': liveFrom,
@@ -1301,6 +1407,9 @@ class ScreenStatus {
             : TickerConfig.fromJson(
                 (json['ticker'] as Map).cast<String, Object?>(),
               ),
+        ring: json['ring'] == null
+            ? const RingConfig()
+            : RingConfig.fromJson((json['ring'] as Map).cast<String, Object?>()),
         error: json['error'] as String? ?? '',
         brightness: clampBrightness(
           (json['brightness'] as num?)?.toInt() ?? kDefaultBrightness,

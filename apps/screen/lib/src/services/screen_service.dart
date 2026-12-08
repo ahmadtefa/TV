@@ -8,6 +8,7 @@ import 'device_channel.dart';
 import 'live_service.dart';
 import 'media_store.dart';
 import 'playback.dart';
+import 'ring_service.dart';
 import 'settings_store.dart';
 
 /// Owns everything that runs on the reception screen: the HTTP server, the
@@ -107,6 +108,9 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
 
   bool get displayConnected => (_clients['display'] ?? 0) > 0;
   bool get managerConnected => (_clients['manager'] ?? 0) > 0;
+
+  /// The bell behind a manager call.
+  late final RingService bell = RingService(_device.invoke);
 
   Future<void> start() async {
     if (_started) return;
@@ -235,7 +239,10 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     _callTimeout?.cancel();
     _call = request;
     await playback.suspend();
-    await _device.playRingtone();
+    await bell.start(
+      playback.manifest.ring,
+      callTimeoutSec: request.timeoutSec,
+    );
     _callTimeout = Timer(Duration(seconds: request.timeoutSec), () {
       unawaited(endCall(answeredBy: 'timeout'));
     });
@@ -261,7 +268,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     _callTimeout = null;
     final finished = _call;
     _call = null;
-    await _device.stopRingtone();
+    await bell.stop();
     await playback.resume();
     _server?.broadcast(
       ScreenEvent(ScreenEvent.callEnded, {

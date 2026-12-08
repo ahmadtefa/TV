@@ -79,6 +79,10 @@ class StorageVolume {
 class DeviceChannel {
   static const MethodChannel _channel = MethodChannel('kayan/tv');
 
+  /// Any call into the Android side, for services that own their own rules.
+  Future<void> invoke(String method, Map<String, Object?> args) =>
+      _invoke(method, args);
+
   Future<List<StorageVolume>> volumes() async {
     try {
       final raw = await _channel.invokeListMethod<Object?>('volumes');

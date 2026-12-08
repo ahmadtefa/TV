@@ -127,6 +127,8 @@ class ReceptionScreen extends StatelessWidget {
         fontFamily: view.tickerFontFamily,
         fontSize: view.tickerFontSize,
         speed: view.tickerSpeed,
+        bold: view.tickerBold,
+        shadow: view.shadow,
         transparent: view.tickerTransparent,
       );
 
@@ -627,6 +629,8 @@ class _Ticker extends StatefulWidget {
     this.fontFamily = 'Tajawal',
     this.fontSize = 30,
     this.speed = 60,
+    this.bold = false,
+    this.shadow = false,
     this.transparent = false,
   });
 
@@ -643,6 +647,10 @@ class _Ticker extends StatefulWidget {
 
   /// Logical pixels per second, straight from the manager program.
   final int speed;
+  final bool bold;
+
+  /// Soft shadow behind the letters, for a ticker over a bright picture.
+  final bool shadow;
 
   /// No bar behind the text: it floats over the pictures and videos and
   /// carries a soft shadow so it stays readable on a light photo.
@@ -686,10 +694,11 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final base = KayanDesign.style(
       widget.fontSize.toDouble(),
+      weight: widget.bold ? 700 : 400,
       color: KayanDesign.colorFrom(widget.color, fallback: KayanDesign.panel),
       family: widget.fontFamily == 'system' ? null : widget.fontFamily,
     );
-    final style = widget.transparent
+    final style = widget.transparent || widget.shadow
         ? base.copyWith(
             // Two shadows: a tight one that draws the letter edge and a wide
             // soft one that lifts the text off a light photo.

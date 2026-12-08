@@ -4,9 +4,12 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.StatFs
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
@@ -24,6 +27,11 @@ import java.net.NetworkInterface
  */
 class MainActivity : FlutterActivity() {
     private var ringtone: Ringtone? = null
+
+    /** The bundled ring, looping, for a manager call. */
+    private var ringPlayer: MediaPlayer? = null
+    private val ringHandler = Handler(Looper.getMainLooper())
+    private var ringStopTask: Runnable? = null
     private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var lockedTask = false
     private var screenOff = false
@@ -56,6 +64,17 @@ class MainActivity : FlutterActivity() {
                     "volumes" -> result.success(volumes())
                     "broadcasts" -> result.success(broadcasts())
                     "space" -> result.success(space(call.argument<String>("path") ?: ""))
+                    "ringStart" -> {
+                        ringStart(
+                            call.argument<Int>("volume") ?: 80,
+                            call.argument<Int>("seconds") ?: 45,
+                        )
+                        result.success(null)
+                    }
+                    "ringStop" -> {
+                        ringStop()
+                        result.success(null)
+                    }
                     "playRingtone" -> {
                         playRingtone()
                         result.success(null)
@@ -270,6 +289,43 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /**
+     * Rings the bundled bell on a loop until [ringStop], or until [seconds]
+     * runs out. [volume] is 0 to 100 and is applied as the player's own gain,
+     * so the screen's level does not depend on the box's system volume.
+     */
+    private fun ringStart(volume: Int, seconds: Int) {
+        ringStop()
+        val level = volume.coerceIn(0, 100) / 100f
+        if (level <= 0f) return
+        val player = try {
+            MediaPlayer.create(this, R.raw.ring)
+        } catch (error: Exception) {
+            null
+        } ?: return
+        player.isLooping = true
+        player.setVolume(level, level)
+        player.start()
+        ringPlayer = player
+        val task = Runnable { ringStop() }
+        ringStopTask = task
+        ringHandler.postDelayed(task, seconds.coerceIn(1, 120) * 1000L)
+    }
+
+    private fun ringStop() {
+        ringStopTask?.let { ringHandler.removeCallbacks(it) }
+        ringStopTask = null
+        val player = ringPlayer
+        ringPlayer = null
+        if (player == null) return
+        try {
+            player.stop()
+        } catch (error: Exception) {
+            // Already stopped.
+        }
+        player.release()
+    }
+
     private fun playRingtone() {
         stopRingtone()
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
@@ -369,6 +425,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        ringStop()
         stopRingtone()
         try {
             multicastLock?.release()

@@ -429,6 +429,70 @@ void main() {
     expect(converted[1].intervalMs, 3000);
   });
 
+  test('أسماء التيكر الجديدة بتتقرا والقديمة لسه شغالة', () {
+    final manifest = PlaylistManifest.fromJson({
+      'playlistId': 'pl-names',
+      'backgroundColor': '#102030',
+      'shadow': false,
+      'ticker': {
+        'enabled': true,
+        'text': 'عرض',
+        'tickerBackgroundColor': '#112233',
+        'tickerTextColor': '#AABBCC',
+        'tickerBold': true,
+      },
+    });
+    expect(manifest.backgroundColor, '#102030');
+    expect(manifest.shadow, isFalse);
+    expect(manifest.ticker.background, '#112233');
+    expect(manifest.ticker.color, '#AABBCC');
+    expect(manifest.ticker.bold, isTrue);
+    final tickerJson = manifest.toJson()['ticker'] as Map<String, Object?>;
+    expect(tickerJson.containsKey('color'), isFalse,
+        reason: 'الاسم القديم اتشال من اللي بنبعته');
+    expect(tickerJson['tickerTextColor'], '#AABBCC');
+    expect(tickerJson['tickerBackgroundColor'], '#112233');
+    expect(tickerJson['tickerBold'], isTrue);
+
+    final legacy = PlaylistManifest.fromJson({
+      'playlistId': 'pl-old',
+      'ticker': {
+        'enabled': true,
+        'text': 'عرض',
+        'background': '#010203',
+        'color': '#040506',
+      },
+    });
+    expect(legacy.ticker.background, '#010203');
+    expect(legacy.ticker.color, '#040506');
+    expect(legacy.ticker.bold, isFalse);
+  });
+
+  test('بلوك الرن بيتقرا ويرجع والقيم الغلط بتتقص', () {
+    final manifest = PlaylistManifest.fromJson({
+      'playlistId': 'pl-ring',
+      'ring': {'enabled': false, 'volume': 150, 'seconds': 0},
+    });
+    expect(manifest.ring.enabled, isFalse);
+    expect(manifest.ring.volume, 100, reason: 'فوق 100 بيتقص');
+    expect(manifest.ring.seconds, 1, reason: 'أقل من ثانية يبقى ثانية');
+    final back = PlaylistManifest.fromJson(
+        jsonDecode(jsonEncode(manifest.toJson())) as Map<String, Object?>);
+    expect(back.ring, manifest.ring, reason: 'بيرجع زي ما هو');
+    expect(PlaylistManifest(playlistId: 'x').ring.enabled, isTrue,
+        reason: 'الافتراضي مفعّل');
+    expect(const RingConfig().volume, 80);
+    expect(const RingConfig().seconds, 45);
+  });
+
+  test('الحالة بتبعت إعدادات الرن', () {
+    const status = ScreenStatus(ring: RingConfig(volume: 55, seconds: 30));
+    final back = ScreenStatus.fromJson(
+        jsonDecode(jsonEncode(status.toJson())) as Map<String, Object?>);
+    expect(back.ring.volume, 55);
+    expect(back.ring.seconds, 30);
+  });
+
   test('الحالة فيها سطر لكل جزء شغال', () {
     const status = ScreenStatus(
       nowPlaying: [

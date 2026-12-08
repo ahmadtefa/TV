@@ -149,6 +149,11 @@ class _ScreenPageState extends State<ScreenPage> {
         PlayMode.both => ScreenMode.both,
       },
       online: service.managerConnected,
+      backgroundColor: KayanDesign.colorFrom(
+        manifest.backgroundColor,
+        fallback: const Color(0xFFFFFFFF),
+      ),
+      shadow: manifest.shadow,
       products: products,
       videos: videos,
       nowVideo: nowIndex < 0 ? 0 : nowIndex,
@@ -164,6 +169,7 @@ class _ScreenPageState extends State<ScreenPage> {
       tickerColor: manifest.ticker.color,
       tickerFontFamily: manifest.ticker.fontFamily,
       tickerFontSize: manifest.ticker.fontSize,
+      tickerBold: manifest.ticker.bold,
       tickerSpeed: manifest.ticker.speed,
       tickerX: manifest.ticker.x,
       tickerY: manifest.ticker.y,
@@ -190,7 +196,10 @@ class _ScreenPageState extends State<ScreenPage> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF),
+      backgroundColor: KayanDesign.colorFrom(
+        manifest.backgroundColor,
+        fallback: const Color(0xFFFFFFFF),
+      ),
       body: GestureDetector(
         // The kiosk exit window is the only input on the screen: a long press
         // anywhere opens it, and it needs the exit password.
