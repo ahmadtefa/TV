@@ -30,7 +30,8 @@ void main() {
     '01-both': both,
     '02-images-only': imagesOnly,
     '03-videos-only': videosOnly,
-    '04-call': both.copyWith(callActive: true),
+    // The manager's name, from the call's `from` field, in the red circle.
+    '04-call': both.copyWith(callActive: true, callFrom: 'أحمد'),
     '05-offline': both.copyWith(online: false),
     '06-first-run-empty': both.copyWith(empty: true, products: [], videos: []),
     '07-receiving': both.copyWith(receiving: true),

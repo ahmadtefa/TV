@@ -49,6 +49,7 @@ class ScreenView {
     this.tickerY = 1,
     this.tickerWidth = 1,
     this.callActive = false,
+    this.callFrom = '',
     this.receiving = false,
     this.receiveProgress = 0.45,
     this.problemTitle = '',
@@ -115,6 +116,10 @@ class ScreenView {
   /// full-width strip at the bottom of the screen.
   bool get tickerFloating => !(tickerWidth >= 0.999 && tickerY >= 0.999);
   final bool callActive;
+
+  /// Who is calling, from the manager's `from` field. Empty when the caller
+  /// did not say, and then the screen shows the plain word "نداء".
+  final String callFrom;
   final bool receiving;
   final double receiveProgress;
 
@@ -167,6 +172,7 @@ class ScreenView {
     List<VideoCard>? videos,
     bool? online,
     bool? callActive,
+    String? callFrom,
     bool? receiving,
     String? problemTitle,
     String? problemFix,
@@ -221,6 +227,7 @@ class ScreenView {
         tickerY: tickerY ?? this.tickerY,
         tickerWidth: tickerWidth ?? this.tickerWidth,
         callActive: callActive ?? this.callActive,
+        callFrom: callFrom ?? this.callFrom,
         receiving: receiving ?? this.receiving,
         receiveProgress: receiveProgress,
         problemTitle: problemTitle ?? this.problemTitle,
@@ -269,6 +276,13 @@ class ScreenView {
   static const String nextLabel = 'التالي';
   static const String tickerLabel = 'إعلانات';
   static const String callWord = 'نداء';
+
+  /// The name in the middle of the red circle: the caller when the manager
+  /// sent one, otherwise the plain word.
+  String get callTitle {
+    final name = callFrom.trim();
+    return name.isEmpty ? callWord : name;
+  }
   static const String callLine = 'العرض متوقف مؤقتًا — بانتظار الرد';
 
   static const String emptyImages = 'لا توجد صور مضافة';

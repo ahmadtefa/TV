@@ -71,7 +71,7 @@ class ReceptionScreen extends StatelessWidget {
                     ),
                     child: _body(),
                   ),
-                  if (view.callActive) const _CallOverlay(),
+                  if (view.callActive) _CallOverlay(title: view.callTitle),
                   if (view.receiving) _ReceivingOverlay(progress: view.receiveProgress),
                   if (view.hasProblem)
                     _ProblemOverlay(title: view.problemTitle, fix: view.problemFix),
@@ -757,7 +757,10 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
 }
 
 class _CallOverlay extends StatelessWidget {
-  const _CallOverlay();
+  const _CallOverlay({required this.title});
+
+  /// The caller's name, or the plain word when the manager sent none.
+  final String title;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -769,12 +772,18 @@ class _CallOverlay extends StatelessWidget {
             Container(
               width: 380,
               height: 380,
+              padding: const EdgeInsets.all(24),
               decoration: const BoxDecoration(
                 color: KayanDesign.red,
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
-              child: Text(ScreenView.callWord, style: KayanDesign.callWord),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: KayanDesign.callWord,
+              ),
             ),
             const SizedBox(height: 28),
             Text(ScreenView.callLine, style: KayanDesign.callLine),

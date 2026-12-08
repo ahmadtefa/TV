@@ -142,6 +142,7 @@ class _ScreenPageState extends State<ScreenPage> {
       tickerY: manifest.ticker.y,
       tickerWidth: manifest.ticker.width,
       callActive: service.call != null,
+      callFrom: service.call?.from ?? '',
       startup: !service.started,
       empty: manifest.playlistId.isEmpty,
       problemTitle: problemTitle,
