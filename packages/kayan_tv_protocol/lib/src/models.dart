@@ -177,7 +177,7 @@ class SlotSpec {
     required this.id,
     this.kind = SlotKind.images,
     this.files = const [],
-    this.mode = SlotMode.next,
+    this.play = SlotMode.next,
     this.intervalMs = kDefaultImageIntervalMs,
     this.fit = SlotFit.cover,
   });
@@ -188,7 +188,7 @@ class SlotSpec {
 
   /// File names in play order. Never paths.
   final List<String> files;
-  final SlotMode mode;
+  final SlotMode play;
 
   /// How long one image stays, in milliseconds.
   final int intervalMs;
@@ -199,14 +199,14 @@ class SlotSpec {
   /// The file to show now, or null when the slot has nothing.
   String? fileAt(int index) {
     if (files.isEmpty) return null;
-    if (mode == SlotMode.repeat) return files.first;
+    if (play == SlotMode.repeat) return files.first;
     return files[index % files.length];
   }
 
   /// The index after [index], following [mode].
   int nextIndex(int index) {
     if (files.isEmpty) return 0;
-    if (mode == SlotMode.repeat) return 0;
+    if (play == SlotMode.repeat) return 0;
     return (index + 1) % files.length;
   }
 
@@ -214,7 +214,7 @@ class SlotSpec {
         'id': id,
         'kind': kind.wire,
         'files': files,
-        'mode': mode.wire,
+        'play': play.wire,
         'intervalMs': intervalMs,
         'fit': fit.wire,
       };
@@ -226,9 +226,11 @@ class SlotSpec {
           for (final file in (json['files'] as List<Object?>? ?? const []))
             if (file is String && file.isNotEmpty) file,
         ],
-        mode: SlotMode.fromWire(json['mode'] as String?),
-        intervalMs: clampImageInterval(
-            (json['intervalMs'] as num?)?.toInt() ?? kDefaultImageIntervalMs),
+        // `mode` inside a slot is the old name of `play`; both are read.
+        play: SlotMode.fromWire(
+            (json['play'] ?? json['mode']) as String?),
+        intervalMs: (json['intervalMs'] as num?)?.toInt() ??
+            kDefaultImageIntervalMs,
         fit: SlotFit.fromWire(json['fit'] as String?),
       );
 
@@ -236,7 +238,7 @@ class SlotSpec {
     String? id,
     SlotKind? kind,
     List<String>? files,
-    SlotMode? mode,
+    SlotMode? play,
     int? intervalMs,
     SlotFit? fit,
   }) =>
@@ -244,7 +246,7 @@ class SlotSpec {
         id: id ?? this.id,
         kind: kind ?? this.kind,
         files: files ?? this.files,
-        mode: mode ?? this.mode,
+        play: play ?? this.play,
         intervalMs: intervalMs ?? this.intervalMs,
         fit: fit ?? this.fit,
       );
@@ -260,6 +262,28 @@ const int kMaxImageIntervalMs = 600000;
 int clampImageInterval(int value) => value < kMinImageIntervalMs
     ? kMinImageIntervalMs
     : (value > kMaxImageIntervalMs ? kMaxImageIntervalMs : value);
+
+/// Most parts a screen accepts.
+const int kMaxSlots = 6;
+
+/// Most parts the main-side arrangement can hold (one main + three aside).
+const int kMaxMainSideSlots = 4;
+
+/// Widest gap between parts, in logical pixels.
+const int kMaxGap = 64;
+
+/// Image extensions the screen plays, lower case.
+const List<String> kImageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'bmp'];
+
+/// Video extensions the screen plays, lower case.
+const List<String> kVideoExtensions = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi'];
+
+/// Which kind a file name is, by its extension, ignoring case.
+MediaKind mediaKindOfName(String name) {
+  final dot = name.lastIndexOf('.');
+  final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  return kVideoExtensions.contains(ext) ? MediaKind.video : MediaKind.image;
+}
 
 /// How the slots are placed on the screen.
 enum Arrangement {
@@ -626,6 +650,7 @@ class LayoutSpec {
     this.arrangement = Arrangement.single,
     this.gap = 12,
     this.slots = const [],
+    this.explicitSlots = false,
   });
 
   final String id;
@@ -647,6 +672,11 @@ class LayoutSpec {
 
   /// The parts themselves. Empty means an older client that only sends counts.
   final List<SlotSpec> slots;
+
+  /// True when the message carried a `slots` key at all, even an empty list.
+  /// That is what tells "this client speaks the new shape and sent nothing"
+  /// apart from "this client only knows the old counts".
+  final bool explicitSlots;
 
   /// The templates the display app offers.
   static const List<LayoutSpec> presets = [
@@ -691,9 +721,9 @@ class LayoutSpec {
         'imageSlots': imageSlots,
         'videoSlots': videoSlots,
         'label': label,
-        if (slots.isNotEmpty) 'arrangement': arrangement.wire,
-        if (slots.isNotEmpty) 'gap': gap,
-        if (slots.isNotEmpty)
+        if (slots.isNotEmpty || explicitSlots) 'arrangement': arrangement.wire,
+        if (slots.isNotEmpty || explicitSlots) 'gap': gap,
+        if (slots.isNotEmpty || explicitSlots)
           'slots': [for (final slot in slots) slot.toJson()],
       };
 
@@ -709,6 +739,7 @@ class LayoutSpec {
             if (slot is Map)
               SlotSpec.fromJson(Map<String, Object?>.from(slot)),
         ],
+        explicitSlots: json.containsKey('slots'),
       );
 }
 
@@ -879,10 +910,118 @@ class PlaylistManifest {
   final DateTime? sentAt;
 
   /// Every file the screen must keep on the flash drive.
-  List<MediaItem> get allItems => [...images, ...videos];
+  ///
+  /// Slot files count too: a client that sends only `layout.slots` leaves
+  /// `images` and `videos` empty, and the files still have to move out of
+  /// `incoming/` onto the screen.
+  List<MediaItem> get allItems {
+    final out = <MediaItem>[...images, ...videos];
+    final seen = {for (final item in out) item.file};
+    for (final slot in effectiveSlots) {
+      for (final file in slot.files) {
+        if (!seen.add(file)) continue;
+        out.add(MediaItem(
+          file: file,
+          kind: mediaKindOfName(file),
+          durationMs: slot.kind == SlotKind.images ? slot.intervalMs : 0,
+        ));
+      }
+    }
+    return out;
+  }
 
   /// Slots actually used on screen.
   LayoutSpec get effectiveLayout => layout ?? LayoutSpec.fromMode(mode);
+
+  /// Everything that stops this manifest from being applied, in the order the
+  /// protocol checks it. Empty means it can go on the flash drive.
+  ///
+  /// A legacy manifest (no `layout`) never has problems: the old fields are
+  /// converted, not validated.
+  List<({String error, String fix})> get slotProblems {
+    final spec = layout;
+    if (spec == null) return const [];
+    // A client that only sends the old counts is converted, not validated.
+    if (!spec.explicitSlots) return const [];
+    final problems = <({String error, String fix})>[];
+    if (spec.slots.isEmpty || spec.slots.length > kMaxSlots) {
+      return [
+        (
+          error: 'عدد الأجزاء لازم يكون من 1 لـ$kMaxSlots',
+          fix: 'ابعت من جزء واحد لـ$kMaxSlots أجزاء في layout.slots.',
+        )
+      ];
+    }
+    final seen = <String>{};
+    for (final slot in spec.slots) {
+      if (slot.id.trim().isEmpty) {
+        problems.add((
+          error: 'فيه جزء من غير id',
+          fix: 'اكتب id لكل جزء، أو سيب الحقل والشاشة هترقّمه slot-1, slot-2.',
+        ));
+      } else if (!seen.add(slot.id)) {
+        problems.add((
+          error: 'فيه جزء مكرر بالـid: ${slot.id}',
+          fix: 'كل جزء لازم id مختلف، لأن الحالة والأحداث بترجع بالـid.',
+        ));
+      }
+    }
+    if (spec.arrangement == Arrangement.single && spec.slots.length > 1) {
+      problems.add((
+        error: 'التوزيع «جزء واحد» مع ${spec.slots.length} أجزاء',
+        fix: 'اختار columns أو rows أو grid، أو ابعت جزء واحد بس.',
+      ));
+    }
+    if (spec.arrangement == Arrangement.mainSide && spec.slots.length > kMaxMainSideSlots) {
+      problems.add((
+        error: 'التوزيع «جزء رئيسي وجانب» بياخد $kMaxMainSideSlots أجزاء كحد أقصى',
+        fix: 'قلّل الأجزاء لـ$kMaxMainSideSlots أو استخدم grid.',
+      ));
+    }
+    if (spec.gap < 0 || spec.gap > kMaxGap) {
+      problems.add((
+        error: 'المسافة بين الأجزاء لازم تكون من 0 لـ$kMaxGap بكسل',
+        fix: 'ابعت gap رقم صحيح من 0 لـ$kMaxGap.',
+      ));
+    }
+    for (final slot in spec.slots) {
+      final label = slot.id.isEmpty ? 'جزء' : 'الجزء ${slot.id}';
+      if (slot.kind == SlotKind.images &&
+          (slot.intervalMs < kMinImageIntervalMs ||
+              slot.intervalMs > kMaxImageIntervalMs)) {
+        problems.add((
+          error: '$label: مدة الصورة لازم تكون من $kMinImageIntervalMs لـ'
+              '$kMaxImageIntervalMs مللي ثانية',
+          fix: 'عدّل intervalMs، أو شيله والشاشة هتستخدم 5000.',
+        ));
+      }
+      for (final file in slot.files) {
+        final name = file.trim();
+        if (name.isEmpty ||
+            name.contains('/') ||
+            name.contains(r'\') ||
+            name.contains('..') ||
+            name.startsWith('.')) {
+          problems.add((
+            error: '$label: اسم ملف غير صالح «$file»',
+            fix: 'ابعت اسم الملف بس من غير مسار ومن غير نقاط في الأول.',
+          ));
+          continue;
+        }
+        final kind = mediaKindOfName(name);
+        final expected =
+            slot.kind == SlotKind.images ? MediaKind.image : MediaKind.video;
+        if (kind != expected) {
+          problems.add((
+            error: '$label: الملف «$name» نوعه ${kind == MediaKind.image ? 'صورة' : 'فيديو'} '
+                'والجزء ${slot.kind == SlotKind.images ? 'صور' : 'فيديو'}',
+            fix: 'شيل الملف من الجزء ده أو غيّر نوع الجزء.',
+          ));
+        }
+      }
+    }
+    return problems;
+  }
 
   /// The parts the screen plays, newest shape first.
   ///

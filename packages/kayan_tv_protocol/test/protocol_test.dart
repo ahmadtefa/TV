@@ -58,6 +58,7 @@ class _FakeDelegate implements ScreenServerDelegate {
   }
 
   @override
+  @override
   Future<PushResult> applyManifest(PlaylistManifest manifest) async {
     lastManifest = manifest;
     return PushResult(
@@ -380,14 +381,14 @@ void main() {
           SlotSpec(
             id: 'slot-1',
             kind: SlotKind.images,
-            mode: SlotMode.repeat,
+            play: SlotMode.repeat,
             intervalMs: 4000,
             files: ['one.jpg'],
           ),
           SlotSpec(
             id: 'slot-2',
             kind: SlotKind.video,
-            mode: SlotMode.next,
+            play: SlotMode.next,
             files: ['v1.mp4', 'v2.mp4'],
           ),
         ],
@@ -399,7 +400,7 @@ void main() {
     final slots = back.effectiveSlots;
     expect(slots, hasLength(2));
     expect(slots.first.id, 'slot-1');
-    expect(slots.first.mode, SlotMode.repeat);
+    expect(slots.first.play, SlotMode.repeat);
     expect(slots.first.fileAt(5), 'one.jpg',
         reason: 'جزء «يتكرر» بيفضل على أول ملف مهما عدّى الوقت');
     expect(slots.last.kind, SlotKind.video);
@@ -426,6 +427,101 @@ void main() {
     expect(converted[1].files, ['a.jpg', 'c.jpg']);
     expect(converted[2].files, ['b.jpg']);
     expect(converted[1].intervalMs, 3000);
+  });
+
+
+  test('a bad layout is refused before anything is applied', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(api.close);
+    await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    final client = HttpClient();
+    addTearDown(client.close);
+    Future<(int, Map<String, Object?>)> apply(
+        Map<String, Object?> body) async {
+      final request =
+          await client.post('127.0.0.1', device.port, '/api/v1/apply');
+      request.headers.set('Authorization', 'Bearer ${api.token}');
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode(body));
+      final response = await request.close();
+      final text = await response.transform(utf8.decoder).join();
+      final decoded = text.isEmpty
+          ? const <String, Object?>{}
+          : jsonDecode(text) as Map<String, Object?>;
+      return (response.statusCode, decoded);
+    }
+
+    Map<String, Object?> withSlots(List<Map<String, Object?>> slots,
+            {String arrangement = 'columns', int revision = 1}) =>
+        {
+          'playlistId': 'pl-check',
+          'revision': revision,
+          'layout': {
+            'arrangement': arrangement,
+            'slots': slots,
+          },
+        };
+
+    final empty = await apply(withSlots(const []));
+    expect(empty.$1, 400);
+    expect(empty.$2['error'], contains('عدد الأجزاء'));
+
+    final seven = await apply(withSlots([
+      for (var i = 1; i <= 7; i++)
+        {'id': 'slot-$i', 'kind': 'images', 'files': <String>[]},
+    ]));
+    expect(seven.$1, 400);
+
+    final singleTooMany = await apply(withSlots([
+      {'id': 'slot-1', 'files': <String>[]},
+      {'id': 'slot-2', 'files': <String>[]},
+    ], arrangement: 'single'));
+    expect(singleTooMany.$1, 400);
+
+    final wrongKind = await apply(withSlots([
+      {'id': 'slot-1', 'kind': 'video', 'files': ['photo.jpg']},
+    ]));
+    expect(wrongKind.$1, 400);
+    expect(wrongKind.$2['error'], contains('photo.jpg'));
+
+    final badInterval = await apply(withSlots([
+      {'id': 'slot-1', 'kind': 'images', 'intervalMs': 0, 'files': ['a.jpg']},
+    ]));
+    expect(badInterval.$1, 400);
+
+    final badName = await apply(withSlots([
+      {'id': 'slot-1', 'files': ['../secret.jpg']},
+    ]));
+    expect(badName.$1, 400);
+
+    final duplicateId = await apply(withSlots([
+      {'id': 'same', 'files': <String>[]},
+      {'id': 'same', 'files': <String>[]},
+    ]));
+    expect(duplicateId.$1, 400);
+
+    expect(delegate.lastManifest, isNull,
+        reason: 'ولا طلب غلط منهم المفروض يوصل للتطبيق');
+
+    final ok = await apply(withSlots([
+      {'id': 'slot-1', 'kind': 'images', 'files': ['a.jpg']},
+    ], revision: 5));
+    expect(ok.$1, 200);
+    expect(delegate.lastManifest!.revision, 5);
+    expect(delegate.lastManifest!.allItems.map((i) => i.file), contains('a.jpg'));
+
+    final older = await apply(withSlots([
+      {'id': 'slot-1', 'kind': 'images', 'files': ['b.jpg']},
+    ], revision: 3));
+    expect(older.$1, 409);
+    expect(older.$2['error'], contains('نسخة أقدم'));
   });
 
 }

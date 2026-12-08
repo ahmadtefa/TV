@@ -490,6 +490,27 @@ class KayanScreenServer {
     if (manifest.playlistId.isEmpty) {
       return await _json(request, 400, {'error': 'الملف التعريفي للعرض ناقص'});
     }
+    // Everything is checked before a single byte lands on the flash drive, so
+    // a show is either fully accepted or not touched at all.
+    final problems = manifest.slotProblems;
+    if (problems.isNotEmpty) {
+      return await _json(request, 400, {
+        'ok': false,
+        'error': problems.first.error,
+        'fix': problems.first.fix,
+      });
+    }
+    final stored = delegate.savedPlaylist;
+    if (manifest.revision > 0 &&
+        stored != null &&
+        stored.revision > 0 &&
+        manifest.revision < stored.revision) {
+      return await _json(request, 409, {
+        'ok': false,
+        'error': 'نسخة أقدم من اللي على الشاشة',
+        'fix': 'ابعت نسخة أحدث، أو زوّد revision قبل الإرسال.',
+      });
+    }
     final result = await delegate.applyManifest(manifest);
     broadcast(ScreenEvent(ScreenEvent.playlistApplied, result.toJson()));
     return await _json(request, 200, result.toJson());
