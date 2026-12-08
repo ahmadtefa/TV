@@ -79,6 +79,8 @@ class KayanScreenServer {
     required this.delegate,
     this.port = kDefaultHttpPort,
     this.pin = '',
+    this.seenWindow = const Duration(seconds: 45),
+    this.sweepEvery = const Duration(seconds: 5),
   });
 
   final ScreenServerDelegate delegate;
@@ -87,11 +89,24 @@ class KayanScreenServer {
   /// PIN shown on the screen for pairing. Empty disables pairing.
   String pin;
 
+  /// How long a client still counts as connected after its last authenticated
+  /// request. The manager program sends files and reads the status over plain
+  /// HTTP and only holds the event socket while its window is open, so a light
+  /// that waited for a socket would say "not connected" while the screen is
+  /// busy receiving a show from that same manager.
+  final Duration seenWindow;
+
+  /// How often expired clients are dropped and the lights are told.
+  final Duration sweepEvery;
+
   HttpServer? _server;
   final Set<WebSocket> _sockets = {};
   final Set<String> _tokens = {};
   final Map<String, String> _tokenKinds = {};
   final Map<WebSocket, String> _socketKinds = {};
+  final Map<String, DateTime> _lastSeen = {};
+  Map<String, int> _reported = {};
+  Timer? _sweep;
 
   int get connectedClients => _sockets.length;
 
@@ -106,9 +121,13 @@ class KayanScreenServer {
     );
     _server = server;
     server.listen(_handle, onError: (_) {});
+    _sweep = Timer.periodic(sweepEvery, (_) => _dropExpiredClients());
   }
 
   Future<void> stop() async {
+    _sweep?.cancel();
+    _sweep = null;
+    _lastSeen.clear();
     for (final socket in _sockets.toList()) {
       await socket.close();
     }
@@ -169,6 +188,7 @@ class KayanScreenServer {
         return await _json(
             request, 401, {'error': 'محتاج ربط بالشاشة الأول (PIN)'});
       }
+      _noteSeen(request);
       if (request.method == 'GET' && path == '/api/v1/status') {
         return await _json(request, 200, delegate.status.toJson());
       }
@@ -329,7 +349,12 @@ class KayanScreenServer {
       return await _json(request, 403, {'error': 'الربط مرفوض'});
     }
     _tokens.add(token);
-    _tokenKinds[token] = body['client'] as String? ?? _kindFromToken(token);
+    final kind = body['client'] as String? ?? _kindFromToken(token);
+    _tokenKinds[token] = kind;
+    // The program that just paired is right here, so the light goes on now
+    // instead of waiting for its first request.
+    _lastSeen[kind] = DateTime.now();
+    _publishClients();
     return await _json(request, 200, {
       'token': token,
       'device': delegate.device.toJson(),
@@ -356,6 +381,7 @@ class KayanScreenServer {
         'fix': 'استخدم توكن برنامج المدير (client: "manager") مش برنامج العرض.',
       });
     }
+    _noteSeen(request);
     final body = await _readJson(request);
     final password = (body['password'] as String? ?? '').trim();
     if (password.length < 4 || password.length > 64) {
@@ -385,6 +411,7 @@ class KayanScreenServer {
             'اربط الشاشة بكود الـPIN من برنامج المدير.',
       });
     }
+    _noteSeen(request);
     final exited = await delegate.exitKiosk();
     if (!exited) {
       return await _json(request, 409, {
@@ -494,7 +521,7 @@ class KayanScreenServer {
     final socket = await WebSocketTransformer.upgrade(request);
     _sockets.add(socket);
     _socketKinds[socket] = _clientKind(request);
-    delegate.clientConnectionChanged(_clientCounts());
+    _publishClients();
     socket.add(
       ScreenEvent(ScreenEvent.status, delegate.status.toJson()).encode(),
     );
@@ -506,12 +533,12 @@ class KayanScreenServer {
       onDone: () {
         _sockets.remove(socket);
         _socketKinds.remove(socket);
-        delegate.clientConnectionChanged(_clientCounts());
+        _publishClients();
       },
       onError: (_) {
         _sockets.remove(socket);
         _socketKinds.remove(socket);
-        delegate.clientConnectionChanged(_clientCounts());
+        _publishClients();
       },
     );
   }
@@ -521,7 +548,47 @@ class KayanScreenServer {
     for (final kind in _socketKinds.values) {
       counts[kind] = (counts[kind] ?? 0) + 1;
     }
+    final cutoff = DateTime.now().subtract(seenWindow);
+    for (final entry in _lastSeen.entries) {
+      if (entry.value.isAfter(cutoff) && !counts.containsKey(entry.key)) {
+        counts[entry.key] = 1;
+      }
+    }
     return counts;
+  }
+
+  /// Records that a client just talked to the screen.
+  void _noteSeen(HttpRequest request) {
+    _lastSeen[_clientKind(request)] = DateTime.now();
+    _publishClients();
+  }
+
+  /// Drops clients that went quiet, so "connected" means "talked to this
+  /// screen in the last minute" and the light goes off on its own.
+  void _dropExpiredClients() {
+    if (_lastSeen.isEmpty) return;
+    final cutoff = DateTime.now().subtract(seenWindow);
+    _lastSeen.removeWhere((_, at) => !at.isAfter(cutoff));
+    _publishClients();
+  }
+
+  /// Tells the delegate when the set of connected clients changes. The counts
+  /// already leave out expired clients, so the comparison is against what was
+  /// last reported rather than against a second reading of the same clock.
+  void _publishClients() {
+    final now = _clientCounts();
+    if (_sameCounts(_reported, now)) return;
+    _reported = now;
+    delegate.clientConnectionChanged(now);
+    broadcast(ScreenEvent(ScreenEvent.status, delegate.status.toJson()));
+  }
+
+  bool _sameCounts(Map<String, int> a, Map<String, int> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
   }
 
   String _clientKind(HttpRequest request) {

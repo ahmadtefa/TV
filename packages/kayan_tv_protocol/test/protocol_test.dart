@@ -329,4 +329,44 @@ void main() {
     await api.answer('c-1', by: 'secretary');
     expect(delegate.answeredBy, 'secretary');
   });
+
+  test('a manager that just sent something lights the screen without the socket',
+      () async {
+    final delegate = _FakeDelegate(device);
+    final server = KayanScreenServer(
+      delegate: delegate,
+      port: device.port,
+      pin: '123456',
+      seenWindow: const Duration(milliseconds: 300),
+      sweepEvery: const Duration(milliseconds: 50),
+    );
+    await server.start();
+    addTearDown(server.stop);
+
+    final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(api.close);
+    final token =
+        await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+    expect(delegate.clients, 1, reason: 'اللي قاعد يقترن ده بنفسه متصل');
+
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(delegate.clients, 0, reason: 'سكت، يبقى الضوء يطفي لوحده');
+
+    // The manager program sends files and reads the status over plain HTTP and
+    // only holds the event socket while its window is open, so the screen has
+    // to count a request as "the manager is here" on its own.
+    final client = HttpClient();
+    addTearDown(client.close);
+    final request =
+        await client.get('127.0.0.1', device.port, '/api/v1/status');
+    request.headers.set('Authorization', 'Bearer $token');
+    final response = await request.close();
+    await response.drain<void>();
+    expect(response.statusCode, 200);
+    expect(delegate.clients, 1, reason: 'المدير بيتكلم مع الشاشة، يبقى متصل');
+
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(delegate.clients, 0, reason: 'سكت تاني، يبقى الضوء يطفي');
+  });
+
 }
