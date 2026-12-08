@@ -162,6 +162,13 @@ void main() {
       slots: parts(count: 2, fit: SlotFit.contain),
       arrangement: Arrangement.columns,
     ),
+    // A part the device could not decode names its file on the screen instead
+    // of staying black with no explanation.
+    '39-slots-broken': both.copyWith(
+      slots: parts(count: 2, fit: SlotFit.contain),
+      arrangement: Arrangement.columns,
+      brokenFiles: const ['حفل-الافتتاح.mp4', 'عرض-قديم.avi'],
+    ),
     '01-both': both,
     '02-images-only': imagesOnly,
     '03-videos-only': videosOnly,

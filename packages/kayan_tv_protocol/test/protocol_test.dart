@@ -610,6 +610,36 @@ void main() {
     expect(withFit('contain').slotProblems, isEmpty);
   });
 
+  test('fit على اللوحة بيتوزع على الأجزاء اللي مش محددة fit', () {
+    PlaylistManifest withLayoutFit(String fit) => PlaylistManifest.fromJson({
+          'playlistId': 'pl-layout-fit',
+          'layout': {
+            'id': 'images_2_video',
+            'imageSlots': 2,
+            'videoSlots': 1,
+            'fit': fit,
+          },
+          'images': [
+            {'file': 'a.jpg'},
+            {'file': 'b.jpg'},
+          ],
+          'videos': [
+            {'file': 'v.mp4'},
+          ],
+        });
+    final contain = withLayoutFit('contain').effectiveSlots;
+    expect(contain, isNotEmpty);
+    expect(contain.every((slot) => slot.fit == SlotFit.contain), isTrue,
+        reason: 'اللوحة اللي بتقول contain لازم كل أجزائها تبقى contain');
+    final cover = withLayoutFit('cover').effectiveSlots;
+    expect(cover.every((slot) => slot.fit == SlotFit.cover), isTrue);
+    final round = PlaylistManifest.fromJson(
+        jsonDecode(jsonEncode(withLayoutFit('contain').toJson()))
+            as Map<String, Object?>);
+    expect(round.effectiveSlots.first.fit, SlotFit.contain,
+        reason: 'الـfit بيلف مع المانيفست ويرجع زي ما هو');
+  });
+
   test('الدورة بقت على كل جزء لوحده: مفيش جمع مدد', () {
     final manifest = PlaylistManifest.fromJson({
       'playlistId': 'pl-cycle',

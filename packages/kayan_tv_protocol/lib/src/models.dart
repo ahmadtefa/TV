@@ -681,6 +681,7 @@ class LayoutSpec {
     this.gap = 12,
     this.slots = const [],
     this.explicitSlots = false,
+    this.fit = SlotFit.cover,
   });
 
   final String id;
@@ -707,6 +708,10 @@ class LayoutSpec {
   /// That is what tells "this client speaks the new shape and sent nothing"
   /// apart from "this client only knows the old counts".
   final bool explicitSlots;
+
+  /// How a picture fills its part when the part itself names no fit. `contain`
+  /// keeps the whole picture and shows the black background around it.
+  final SlotFit fit;
 
   /// The templates the display app offers.
   static const List<LayoutSpec> presets = [
@@ -751,6 +756,7 @@ class LayoutSpec {
         'imageSlots': imageSlots,
         'videoSlots': videoSlots,
         'label': label,
+        'fit': fit.wire,
         if (slots.isNotEmpty || explicitSlots) 'arrangement': arrangement.wire,
         if (slots.isNotEmpty || explicitSlots) 'gap': gap,
         if (slots.isNotEmpty || explicitSlots)
@@ -762,6 +768,7 @@ class LayoutSpec {
         imageSlots: (json['imageSlots'] as num?)?.toInt() ?? 4,
         videoSlots: (json['videoSlots'] as num?)?.toInt() ?? 0,
         label: json['label'] as String? ?? '',
+        fit: SlotFit.fromWire(json['fit'] as String?),
         arrangement: Arrangement.fromWire(json['arrangement'] as String?),
         gap: (json['gap'] as num?)?.toInt() ?? 12,
         slots: [
@@ -1097,6 +1104,7 @@ class PlaylistManifest {
         id: 'slot-video',
         kind: SlotKind.video,
         files: [for (final item in videos) item.file],
+        fit: spec.fit,
       ));
     }
     final panes = spec.imageSlots > 0 ? spec.imageSlots : (out.isEmpty ? 1 : 0);
@@ -1111,6 +1119,7 @@ class PlaylistManifest {
           kind: SlotKind.images,
           files: files,
           intervalMs: clampImageInterval(images[pane % images.length].durationMs),
+          fit: spec.fit,
         ));
       }
     }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 import 'device_channel.dart';
@@ -460,10 +461,30 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         : _settings.revision + 1;
     final withRevision = manifest.copyWith(revision: revision);
     final result = await media.apply(withRevision);
+    // A replaced picture keeps its file name, and Flutter keeps a decoded
+    // picture in memory keyed by that path, so the screen would go on showing
+    // the old picture. Drop both the old and the new names before the new
+    // playlist goes up.
+    await _forgetPictures({
+      for (final item in [
+        ..._settings.manifest.allItems,
+        ...withRevision.allItems,
+      ])
+        item.file,
+    });
     await _settings.saveManifest(withRevision);
     await playback.applyManifest(withRevision);
     notifyListeners();
     return result;
+  }
+
+  /// Drops the decoded copies of these files so the next build reads them from
+  /// the flash drive again.
+  Future<void> _forgetPictures(Set<String> names) async {
+    for (final name in names) {
+      if (name.isEmpty) continue;
+      await FileImage(media.fileFor(name)).evict();
+    }
   }
 
   @override

@@ -103,6 +103,7 @@ class ScreenView {
     this.diagnostics = const [],
     this.beaconLine = '',
     this.beaconLog = const [],
+    this.brokenFiles = const [],
   });
 
   final String storeName;
@@ -202,6 +203,10 @@ class ScreenView {
   /// automatic discovery finds nothing.
   final bool showPairing;
 
+  /// Files the screen gave up on, named on the screen so a video the device
+  /// cannot decode is visible instead of leaving its part black.
+  final List<String> brokenFiles;
+
   /// A short line in the status bar with how many storage places the screen
   /// can see, so a flash drive that Android mounts but the app cannot write to
   /// is visible without opening anything.
@@ -249,6 +254,7 @@ class ScreenView {
     List<String>? diagnostics,
     String? beaconLine,
     List<String>? beaconLog,
+    List<String>? brokenFiles,
     String? storeName,
     String? brandLogoPath,
     bool? headerVisible,
@@ -313,6 +319,7 @@ class ScreenView {
         diagnostics: diagnostics ?? this.diagnostics,
         beaconLine: beaconLine ?? this.beaconLine,
         beaconLog: beaconLog ?? this.beaconLog,
+        brokenFiles: brokenFiles ?? this.brokenFiles,
       );
 
   static const List<ProductCard> demoProducts = [
@@ -395,6 +402,7 @@ class ScreenView {
   static const String pairingHint =
       'اكتب الكود ده في «برنامج المدير» على اللابتوب';
   static const String addressLabel = 'عنوان الشاشة';
+  static const String brokenTitle = 'ملفات مش بتشتغل على الشاشة';
   static const String diagnosticsTitle = 'أماكن التخزين اللي الشاشة شايفاها';
   static const String networkTitle = 'الاتصال والشبكة';
 

@@ -108,6 +108,8 @@ class ReceptionScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (view.brokenFiles.isNotEmpty)
+              _BrokenStrip(files: view.brokenFiles),
             if (view.showPairing)
               _PairingStrip(pin: view.pin, address: view.ipLine),
             if (showTicker && !view.tickerFloating) _ticker(view),
@@ -1138,6 +1140,39 @@ class _KioskExitWindow extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      );
+}
+
+/// The strip that names the files this screen could not play, so a broken
+/// video is visible instead of leaving its part black with no explanation.
+class _BrokenStrip extends StatelessWidget {
+  const _BrokenStrip({required this.files});
+
+  final List<String> files;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0xFF7A1F1F),
+        padding: const EdgeInsets.symmetric(
+          horizontal: KayanDesign.sideMargin,
+          vertical: 10,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              ScreenView.brokenTitle,
+              style: KayanDesign.small.copyWith(color: const Color(0xFFFFFFFF)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                files.join('، '),
+                style: KayanDesign.style(22, color: const Color(0xFFFFFFFF)),
+              ),
+            ),
+          ],
         ),
       );
 }

@@ -109,6 +109,15 @@ class PlaybackController extends ChangeNotifier {
     return null;
   }
 
+  /// Every file the parts could not play, once each, for the line on screen.
+  List<String> get brokenFiles {
+    final out = <String>{};
+    for (final slot in _slots) {
+      out.addAll(slot.brokenFiles);
+    }
+    return out.toList();
+  }
+
   /// Every part, for the status the manager reads.
   List<SlotNowPlaying> nowPlaying() => [
         for (final slot in _slots)

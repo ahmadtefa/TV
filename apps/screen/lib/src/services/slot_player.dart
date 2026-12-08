@@ -48,6 +48,10 @@ class SlotPlayer extends ChangeNotifier {
   /// True when the current file is a video that the player accepted.
   bool get hasVideo => _video != null;
 
+  /// Files this part gave up on: the player refused them, or they broke while
+  /// playing. The screen names them instead of staying silently black.
+  List<String> get brokenFiles => _skipped.toList();
+
   /// How far the current item got, in milliseconds.
   int get positionMs {
     final video = _video;
