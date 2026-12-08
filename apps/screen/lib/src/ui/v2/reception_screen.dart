@@ -167,7 +167,15 @@ class ReceptionScreen extends StatelessWidget {
     }
     if (view.empty) return _EmptyContent(mode: view.mode);
     if (view.slots.isNotEmpty) {
-      return SlotsPanel(view: view, surfaces: slotSurfaces ?? const {});
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          KayanDesign.sideMargin,
+          12,
+          KayanDesign.sideMargin,
+          KayanDesign.bottomMargin,
+        ),
+        child: SlotsPanel(view: view, surfaces: slotSurfaces ?? const {}),
+      );
     }
     switch (view.mode) {
       case ScreenMode.both:

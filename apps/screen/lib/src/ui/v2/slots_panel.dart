@@ -120,6 +120,10 @@ class SlotsPanel extends StatelessWidget {
     return out;
   }
 
+  /// Corner radius of a part, so a wall of pictures reads as parts rather
+  /// than one slab.
+  static const double radius = 14;
+
   /// One part: its picture, its video, or black.
   Widget _pane(SlotView slot) {
     final surface = surfaces[slot.id];
@@ -143,9 +147,12 @@ class SlotsPanel extends StatelessWidget {
     } else {
       content = const SizedBox.shrink();
     }
-    return ColoredBox(
-      color: const Color(0xFF000000),
-      child: SizedBox.expand(child: content),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: ColoredBox(
+        color: const Color(0xFF000000),
+        child: SizedBox.expand(child: content),
+      ),
     );
   }
 }
