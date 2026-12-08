@@ -1162,6 +1162,7 @@ class SlotNowPlaying {
     this.count = 0,
     this.positionMs = 0,
     this.startedAt = '',
+    this.missing = false,
   });
 
   final String slotId;
@@ -1171,6 +1172,10 @@ class SlotNowPlaying {
   final int positionMs;
   final String startedAt;
 
+  /// True when the file this part should show is not on the flash drive. The
+  /// part stays black and the manager sees which file is missing.
+  final bool missing;
+
   Map<String, Object?> toJson() => {
         'slotId': slotId,
         'file': file,
@@ -1178,6 +1183,7 @@ class SlotNowPlaying {
         'count': count,
         'positionMs': positionMs,
         'startedAt': startedAt,
+        'missing': missing,
       };
 
   factory SlotNowPlaying.fromJson(Map<String, Object?> json) => SlotNowPlaying(
@@ -1187,6 +1193,7 @@ class SlotNowPlaying {
         count: (json['count'] as num?)?.toInt() ?? 0,
         positionMs: (json['positionMs'] as num?)?.toInt() ?? 0,
         startedAt: json['startedAt'] as String? ?? '',
+        missing: json['missing'] as bool? ?? false,
       );
 }
 

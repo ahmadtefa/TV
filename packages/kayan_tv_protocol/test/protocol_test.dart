@@ -609,7 +609,19 @@ void main() {
       {'id': 'slot-1', 'kind': 'images', 'files': ['b.jpg']},
     ], revision: 3));
     expect(older.$1, 409);
-    expect(older.$2['error'], contains('نسخة أقدم'));
+    expect(older.$2['error'], contains('مش أحدث'));
+    expect(older.$2['revision'], 6, reason: 'الرد بيقول الـrevision الحالي');
+
+    final same = await apply(withSlots([
+      {'id': 'slot-1', 'kind': 'images', 'files': ['b.jpg']},
+    ], revision: 6));
+    expect(same.$1, 409, reason: 'نفس الرقم مش نسخة جديدة');
+    expect(same.$2['revision'], 6);
+
+    final newer = await apply(withSlots([
+      {'id': 'slot-1', 'kind': 'images', 'files': ['b.jpg']},
+    ], revision: 7));
+    expect(newer.$1, 200, reason: 'الرقم الأكبر بيمشي');
   });
 
 }

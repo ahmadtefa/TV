@@ -503,14 +503,19 @@ class KayanScreenServer {
       });
     }
     final stored = delegate.savedPlaylist;
+    // The revision has to move forward: the same number is not a new show,
+    // and an older one would undo what is on the screen. The answer carries
+    // the revision the screen holds so the manager can catch up.
     if (manifest.revision > 0 &&
         stored != null &&
         stored.revision > 0 &&
-        manifest.revision < stored.revision) {
+        manifest.revision <= stored.revision) {
       return await _json(request, 409, {
         'ok': false,
-        'error': 'نسخة أقدم من اللي على الشاشة',
-        'fix': 'ابعت نسخة أحدث، أو زوّد revision قبل الإرسال.',
+        'error': 'نسخة مش أحدث من اللي على الشاشة (الـrevision الحالي '
+            '${stored.revision})',
+        'fix': 'ابعت نسخة برقم revision أكبر من ${stored.revision}.',
+        'revision': stored.revision,
       });
     }
     final result = await delegate.applyManifest(manifest);

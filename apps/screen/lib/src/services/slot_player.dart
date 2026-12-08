@@ -33,11 +33,16 @@ class SlotPlayer extends ChangeNotifier {
   VideoPlayerController? _video;
   bool _disposed = false;
   final Set<String> _skipped = {};
+  bool _missing = false;
 
   int get index => _index;
   DateTime? get startedAt => _startedAt;
   VideoPlayerController? get video => _video;
   bool get isEmpty => spec.files.isEmpty;
+
+  /// True when the file this part should be showing is not on the flash drive.
+  /// The part stays black and the other parts keep playing.
+  bool get missing => _missing;
   String? get file => spec.fileAt(_index);
 
   /// True when the current file is a video that the player accepted.
@@ -85,6 +90,17 @@ class SlotPlayer extends ChangeNotifier {
     _imageTimer?.cancel();
     await _disposeVideo();
     if (_disposed) return;
+    // A missing file leaves the part black instead of moving it on: the
+    // manager is told which file is missing and the rest of the screen is
+    // unaffected.
+    if (!fileFor(name).existsSync()) {
+      _missing = true;
+      _startedAt = DateTime.now();
+      onNeedsRedraw?.call();
+      notifyListeners();
+      return;
+    }
+    _missing = false;
     _startedAt = DateTime.now();
     if (spec.kind == SlotKind.video) {
       await _openVideo(name);
@@ -102,10 +118,6 @@ class SlotPlayer extends ChangeNotifier {
 
   Future<void> _openVideo(String name) async {
     final file = fileFor(name);
-    if (!file.existsSync()) {
-      _skipMissing(name);
-      return;
-    }
     final controller = VideoPlayerController.file(file);
     _video = controller;
     try {
@@ -148,10 +160,6 @@ class SlotPlayer extends ChangeNotifier {
     unawaited(_openCurrent());
   }
 
-  void _skipMissing(String name) {
-    _skip(name);
-  }
-
   void _skipBroken(String name) {
     _skip(name);
   }
@@ -191,6 +199,7 @@ class SlotPlayer extends ChangeNotifier {
         count: spec.files.length,
         positionMs: positionMs,
         startedAt: _startedAt?.toUtc().toIso8601String() ?? '',
+        missing: _missing,
       );
 
   @override

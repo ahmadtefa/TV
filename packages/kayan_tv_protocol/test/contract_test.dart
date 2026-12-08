@@ -176,7 +176,9 @@ Future<(int, Map<String, Object?>)> _call(
 }
 
 void main() {
-  var nextPort = 47920;
+  // Two test files run at the same time in separate processes, so a fixed
+  // port range collides. Start somewhere of our own for each run.
+  var nextPort = 44000 + DateTime.now().microsecondsSinceEpoch % 800;
 
   Future<(KayanScreenServer, _FakeScreen, ScreenApi, int)> startScreen({
     bool inKiosk = true,
