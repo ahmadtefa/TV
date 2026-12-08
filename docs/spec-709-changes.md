@@ -71,3 +71,17 @@
   (`12-kiosk-exit` و`12b-kiosk-exit-wrong-password`) لسه هي الصح.
 - الاختبار: `only the manager can change the kiosk exit password` في
   `packages/kayan_tv_protocol/test/protocol_test.dart`.
+
+## توافق التثبيت على شاشة/تلفزيون (2026-12-08)
+
+- الـAPK كان بيترفض على الشاشة برسالة «مش متوافق» لأن المانيفست كان بيعلن
+  features مطلوبة مش مستخدمة: `bluetooth` (ضمنياً من إذن BLUETOOTH اللي
+  flutter_webrtc بيضيفه)، و`faketouch` (افتراضي لكل تطبيق)، و`screen.landscape`
+  (من اتجاه الشاشة)، و`wifi` (من أذونات الواي فاي)، و`touchscreen` و`leanback`
+  (المش معلنة خالص = مطلوبة).
+- دلوقتي كلهم `required="false"`، والباقي مطلوب واحد بس هو `screen.landscape`
+  وهو مش عائق على أي شاشة أفقية.
+- اتضاف `LEANBACK_LAUNCHER` جنب `LAUNCHER` وبانر 320×180
+  (`res/drawable-xhdpi/tv_banner.png`) علشان التطبيق يظهر في لانشر أندرويد TV.
+- رقم البناء بقى 3000 (والـsplits 4000/5000) علشان أي نسخة جديدة تثبت فوق أي
+  نسخة قديمة اتبعتت قبل كده (كانت 1001 و2001).
