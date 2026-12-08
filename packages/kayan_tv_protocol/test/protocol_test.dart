@@ -429,6 +429,31 @@ void main() {
     expect(converted[1].intervalMs, 3000);
   });
 
+  test('الحالة فيها سطر لكل جزء شغال', () {
+    const status = ScreenStatus(
+      nowPlaying: [
+        SlotNowPlaying(
+          slotId: 'slot-1',
+          file: 'a.jpg',
+          index: 1,
+          count: 3,
+          positionMs: 2500,
+          startedAt: '2026-12-08T15:00:00.000Z',
+        ),
+        SlotNowPlaying(slotId: 'slot-2', file: 'v.mp4', count: 1),
+      ],
+    );
+    final back = ScreenStatus.fromJson(
+        jsonDecode(jsonEncode(status.toJson())) as Map<String, Object?>);
+    expect(back.nowPlaying, hasLength(2));
+    expect(back.nowPlaying.first.slotId, 'slot-1');
+    expect(back.nowPlaying.first.index, 1, reason: 'التاني من تلاتة');
+    expect(back.nowPlaying.first.positionMs, 2500);
+    expect(back.nowPlaying.last.file, 'v.mp4');
+    expect(ScreenStatus().nowPlaying, isEmpty,
+        reason: 'شاشة من غير أجزاء بتبعت قايمة فاضية مش خطأ');
+  });
+
   test('قايمة أجزاء فاضية مقبولة ومعناها شاشة انتظار', () {
     final manifest = PlaylistManifest.fromJson({
       'playlistId': 'pl-empty',

@@ -1151,6 +1151,45 @@ const int kDefaultBrightness = 100;
 int clampBrightness(int percent) =>
     percent < kMinBrightness ? kMinBrightness : (percent > kMaxBrightness ? kMaxBrightness : percent);
 
+/// What one part of the screen is playing right now, for the manager's
+/// status line. `startedAt` is UTC so the manager can work out how long the
+/// item has been on without trusting the screen's clock format.
+class SlotNowPlaying {
+  const SlotNowPlaying({
+    this.slotId = '',
+    this.file = '',
+    this.index = 0,
+    this.count = 0,
+    this.positionMs = 0,
+    this.startedAt = '',
+  });
+
+  final String slotId;
+  final String file;
+  final int index;
+  final int count;
+  final int positionMs;
+  final String startedAt;
+
+  Map<String, Object?> toJson() => {
+        'slotId': slotId,
+        'file': file,
+        'index': index,
+        'count': count,
+        'positionMs': positionMs,
+        'startedAt': startedAt,
+      };
+
+  factory SlotNowPlaying.fromJson(Map<String, Object?> json) => SlotNowPlaying(
+        slotId: json['slotId'] as String? ?? '',
+        file: json['file'] as String? ?? '',
+        index: (json['index'] as num?)?.toInt() ?? 0,
+        count: (json['count'] as num?)?.toInt() ?? 0,
+        positionMs: (json['positionMs'] as num?)?.toInt() ?? 0,
+        startedAt: json['startedAt'] as String? ?? '',
+      );
+}
+
 class ScreenStatus {
   const ScreenStatus({
     this.mode = PlayMode.both,
@@ -1171,6 +1210,7 @@ class ScreenStatus {
     this.liveFrom = '',
     this.brightness = kDefaultBrightness,
     this.updatedAt,
+    this.nowPlaying = const [],
   });
 
   final PlayMode mode;
@@ -1198,6 +1238,9 @@ class ScreenStatus {
   final String liveTitle;
   final String liveFrom;
 
+  /// One entry per part that has something in it, in screen order.
+  final List<SlotNowPlaying> nowPlaying;
+
   /// Panel brightness as a percentage, [kMinBrightness]..100.
   final int brightness;
   final DateTime? updatedAt;
@@ -1223,6 +1266,7 @@ class ScreenStatus {
         'error': error,
         'liveTitle': liveTitle,
         'liveFrom': liveFrom,
+        'nowPlaying': [for (final item in nowPlaying) item.toJson()],
         'brightness': brightness,
         'updatedAt': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
       };
@@ -1238,6 +1282,11 @@ class ScreenStatus {
         nowKind: MediaKind.fromWire(json['nowKind'] as String?),
         nextTitle: json['nextTitle'] as String? ?? '',
         progress: (json['progress'] as num?)?.toDouble() ?? 0,
+        nowPlaying: [
+          for (final item in (json['nowPlaying'] as List<Object?>? ?? const []))
+            if (item is Map)
+              SlotNowPlaying.fromJson(item.cast<String, Object?>()),
+        ],
         callId: json['callId'] as String?,
         revision: (json['revision'] as num?)?.toInt() ?? 0,
         ticker: json['ticker'] == null

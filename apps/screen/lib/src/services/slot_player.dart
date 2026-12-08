@@ -184,14 +184,14 @@ class SlotPlayer extends ChangeNotifier {
   }
 
   /// What the manager sees in `nowPlaying`.
-  Map<String, Object?> nowPlaying() => {
-        'slotId': spec.id,
-        'file': file ?? '',
-        'index': _index,
-        'count': spec.files.length,
-        'positionMs': positionMs,
-        'startedAt': _startedAt?.toUtc().toIso8601String() ?? '',
-      };
+  SlotNowPlaying nowPlaying() => SlotNowPlaying(
+        slotId: spec.id,
+        file: file ?? '',
+        index: _index,
+        count: spec.files.length,
+        positionMs: positionMs,
+        startedAt: _startedAt?.toUtc().toIso8601String() ?? '',
+      );
 
   @override
   void dispose() {

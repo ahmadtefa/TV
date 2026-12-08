@@ -163,7 +163,7 @@ class ReceptionScreen extends StatelessWidget {
       return _Startup(logoPath: view.brandLogoPath, storeName: view.storeName);
     }
     if (view.waiting) {
-      return _Startup(logoPath: view.brandLogoPath, storeName: view.storeName);
+      return _Waiting(logoPath: view.brandLogoPath, storeName: view.storeName);
     }
     if (view.empty) return _EmptyContent(mode: view.mode);
     if (view.slots.isNotEmpty) {
@@ -907,6 +907,44 @@ class _Startup extends StatelessWidget {
           _ProgressBar(width: 520),
           const SizedBox(height: 20),
           Text(ScreenView.startupLine, style: KayanDesign.body),
+        ],
+      );
+}
+
+/// The screen with nothing to play: the logo, the store name and a still line.
+/// No progress bar, because nothing is loading: the manager cleared the parts
+/// and the screen is waiting for the next show.
+class _Waiting extends StatelessWidget {
+  const _Waiting({this.logoPath, this.storeName = 'كيان'});
+
+  final String? logoPath;
+  final String storeName;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (logoPath != null)
+            Image.file(
+              File(logoPath!),
+              height: 190,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stack) => Image.asset(
+                'assets/brand/kayan-logo.png',
+                height: 190,
+                fit: BoxFit.contain,
+              ),
+            )
+          else
+            Image.asset(
+              'assets/brand/kayan-logo.png',
+              height: 190,
+              fit: BoxFit.contain,
+            ),
+          const SizedBox(height: 12),
+          Text(storeName, style: KayanDesign.style(44)),
+          const SizedBox(height: 36),
+          Text(ScreenView.waitingLine, style: KayanDesign.body),
         ],
       );
 }

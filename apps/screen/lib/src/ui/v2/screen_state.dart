@@ -319,6 +319,9 @@ class ScreenView {
 
   static const String screenName = 'شاشة الريسبشن';
   static const String onlineText = 'البرنامج متصل';
+
+  /// Shown under the logo when the manager cleared every part.
+  static const String waitingLine = 'في انتظار المحتوى';
   static const String offlineText = 'البرنامج غير متصل';
   static const String imagesPanelTitle = 'صور المنتجات';
   static const String videosPanelTitle = 'فيديوهات';

@@ -110,7 +110,7 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// Every part, for the status the manager reads.
-  List<Map<String, Object?>> nowPlaying() => [
+  List<SlotNowPlaying> nowPlaying() => [
         for (final slot in _slots)
           if (!slot.isEmpty) slot.nowPlaying(),
       ];

@@ -461,6 +461,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         nowKind: playback.nowKind,
         nextTitle: playback.nextTitle,
         progress: playback.progress,
+        nowPlaying: playback.nowPlaying(),
         callId: _call?.callId,
         revision: _settings.revision,
         ticker: playback.manifest.ticker,
