@@ -137,9 +137,10 @@ class ReceptionScreen extends StatelessWidget {
   /// box is kept inside the screen whatever the size or orientation.
   Widget _floatingTicker(ScreenView view) => LayoutBuilder(
         builder: (context, constraints) {
-          final height = view.tickerFontSize * 2.2 > KayanDesign.tickerHeight
-              ? view.tickerFontSize * 2.2
-              : KayanDesign.tickerHeight;
+          final height = (view.tickerFontSize * 2.0 > KayanDesign.tickerHeight
+                  ? view.tickerFontSize * 2.0
+                  : KayanDesign.tickerHeight)
+              .floorToDouble();
           final width = constraints.maxWidth * view.tickerWidth;
           final left = (constraints.maxWidth * view.tickerX)
               .clamp(0.0, constraints.maxWidth - width);
@@ -716,9 +717,12 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
             ],
           )
         : base;
-    final height = widget.fontSize * 2.2 > KayanDesign.tickerHeight
-        ? widget.fontSize * 2.2
-        : KayanDesign.tickerHeight;
+    // Whole pixels: a fractional height leaves the column a fraction short and
+    // Flutter paints an overflow stripe over the ticker.
+    final height = (widget.fontSize * 2.0 > KayanDesign.tickerHeight
+            ? widget.fontSize * 2.0
+            : KayanDesign.tickerHeight)
+        .floorToDouble();
     return Container(
       height: height,
       color: widget.transparent

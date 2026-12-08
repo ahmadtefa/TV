@@ -74,7 +74,7 @@ class ScreenView {
     this.tickerBackground = '#333333',
     this.tickerColor = '#FFFFFF',
     this.tickerFontFamily = 'Tajawal',
-    this.tickerFontSize = 30,
+    this.tickerFontSize = 48,
     this.tickerBold = false,
     this.tickerSpeed = 60,
     this.tickerX = 0,

@@ -429,6 +429,26 @@ void main() {
     expect(converted[1].intervalMs, 3000);
   });
 
+  test('حجم خط التيكر: افتراضي 48، من 24 لـ120', () {
+    expect(const TickerConfig().fontSize, 48);
+    PlaylistManifest withSize(Object size) => PlaylistManifest.fromJson({
+          'playlistId': 'pl-size',
+          'ticker': {'enabled': true, 'text': 'عرض', 'tickerFontSize': size},
+        });
+    expect(withSize(10).ticker.fontSize, 24, reason: 'أصغر من 24 يبقى 24');
+    expect(withSize(500).ticker.fontSize, 120, reason: 'أكبر من 120 يبقى 120');
+    expect(withSize(72).ticker.fontSize, 72);
+    final json = withSize(72).toJson()['ticker'] as Map<String, Object?>;
+    expect(json['tickerFontSize'], 72);
+    expect(json.containsKey('fontSize'), isFalse,
+        reason: 'الاسم القديم مش بنبعته');
+    final legacy = PlaylistManifest.fromJson({
+      'playlistId': 'pl-size-old',
+      'ticker': {'enabled': true, 'text': 'عرض', 'fontSize': 40},
+    });
+    expect(legacy.ticker.fontSize, 40, reason: 'المدير القديم لسه شغال');
+  });
+
   test('أسماء التيكر الجديدة بتتقرا والقديمة لسه شغالة', () {
     final manifest = PlaylistManifest.fromJson({
       'playlistId': 'pl-names',

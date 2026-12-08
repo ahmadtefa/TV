@@ -183,11 +183,23 @@ void main() {
   Future<(KayanScreenServer, _FakeScreen, ScreenApi, int)> startScreen({
     bool inKiosk = true,
   }) async {
-    final port = nextPort++;
     final fake = _FakeScreen(inKiosk: inKiosk);
-    final server =
-        KayanScreenServer(delegate: fake, port: port, pin: '123456');
-    await server.start();
+    // Another test process may hold the port we picked; move on until one
+    // binds instead of failing the run.
+    late int port;
+    late KayanScreenServer server;
+    var attempts = 0;
+    while (true) {
+      port = nextPort++;
+      server = KayanScreenServer(delegate: fake, port: port, pin: '123456');
+      try {
+        await server.start();
+        break;
+      } on SocketException {
+        attempts++;
+        if (attempts > 30) rethrow;
+      }
+    }
     final api = ScreenApi(baseUri: Uri.parse('http://127.0.0.1:$port'));
     addTearDown(() async {
       api.close();

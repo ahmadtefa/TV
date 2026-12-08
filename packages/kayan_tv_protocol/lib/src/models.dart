@@ -427,7 +427,7 @@ class TickerConfig {
   static const String defaultBackground = '#333333';
   static const String defaultColor = '#FFFFFF';
   static const String defaultFontFamily = 'Tajawal';
-  static const int defaultFontSize = 30;
+  static const int defaultFontSize = 48;
 
   static const String transparent = 'transparent';
 
@@ -446,8 +446,8 @@ class TickerConfig {
 
   /// Smallest ticker width, as a fraction of the screen.
   static const double minWidth = 0.05;
-  static const int minFontSize = 18;
-  static const int maxFontSize = 60;
+  static const int minFontSize = 24;
+  static const int maxFontSize = 120;
 
   /// True when the manager asked for no bar behind the text.
   bool get transparentBackground {
@@ -463,7 +463,7 @@ class TickerConfig {
         'tickerBackgroundColor': background,
         'tickerTextColor': color,
         'fontFamily': fontFamily,
-        'fontSize': fontSize,
+        'tickerFontSize': fontSize,
         'tickerBold': bold,
         'x': x,
         'y': y,
@@ -483,7 +483,11 @@ class TickerConfig {
   }) {
     final current = base ?? const TickerConfig(enabled: false);
     final speed = (json['speed'] as num?)?.toInt() ?? current.speed;
-    final fontSize = (json['fontSize'] as num?)?.toInt() ?? current.fontSize;
+    // `tickerFontSize` is the current name; `fontSize` is still read from a
+    // manager built before the rename.
+    final fontSize = (json['tickerFontSize'] as num?)?.toInt() ??
+        (json['fontSize'] as num?)?.toInt() ??
+        current.fontSize;
     final width =
         ((json['width'] as num?)?.toDouble() ?? current.width).clamp(minWidth, 1.0);
     final x = ((json['x'] as num?)?.toDouble() ?? current.x)
