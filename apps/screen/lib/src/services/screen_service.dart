@@ -35,6 +35,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   Map<String, int> _clients = const {};
   String _bootError = '';
   bool _started = false;
+  bool _ready = false;
   bool _kioskActive = false;
 
   String get pin => _pin;
@@ -46,6 +47,9 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
 
   /// True once the screen has read the flash drive and started serving.
   bool get started => _started;
+
+  /// True once the saved settings are in memory, so the screen can be drawn.
+  bool get ready => _ready;
   String get deviceName => _settings.deviceName;
   String get exitPassword => _settings.exitPassword;
 
@@ -115,18 +119,44 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   Future<void> start() async {
     if (_started) return;
     _started = true;
-    _settings = await SettingsStore.load();
-    _pin = _settings.pin;
+
+    // Reading the saved settings comes first and on its own: everything else
+    // needs them, and a failure here is the one thing that leaves the screen
+    // with nothing to show.
+    try {
+      _settings = await SettingsStore.load();
+      _pin = _settings.pin;
+    } on Object catch (error) {
+      _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0642\u0631\u0623 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0634\u0627\u0634\u0629: $error';
+      _ready = true;
+      notifyListeners();
+      return;
+    }
+
     media = MediaStore(_device);
     playback = PlaybackController(fileFor: media.fileFor);
     playback.addListener(_onPlaybackChanged);
     live = LiveService(onEnded: (reason) => _endLive(reason));
     live.addListener(_onPlaybackChanged);
+    _ready = true;
+    notifyListeners();
 
+    // Nothing below is allowed to stop the screen from drawing. Each step that
+    // can fail keeps its own note, and the last notifyListeners always runs so
+    // the reception screen shows the pairing code even when a step broke.
+    try {
+      await _bringUp();
+    } on Object catch (error) {
+      if (_bootError.isEmpty) _bootError = '\u0627\u0644\u0634\u0627\u0634\u0629 \u0628\u062f\u0623\u062a \u0646\u0627\u0642\u0635\u0629: $error';
+    }
+    notifyListeners();
+  }
+
+  Future<void> _bringUp() async {
     try {
       await media.refresh();
     } on Object catch (error) {
-      _bootError = 'مشكلة في الفلاشة: $error';
+      _bootError = '\u0645\u0634\u0643\u0644\u0629 \u0641\u064a \u0627\u0644\u0641\u0644\u0627\u0634\u0629: $error';
     }
 
     final saved = _settings.manifest;
@@ -134,11 +164,15 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
       try {
         await playback.applyManifest(saved);
       } on Object catch (error) {
-        _bootError = 'مش قادر أشغل آخر عرض: $error';
+        _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0634\u063a\u0644 \u0622\u062e\u0631 \u0639\u0631\u0636: $error';
       }
     }
 
-    _localIp = await _findLocalIp();
+    try {
+      _localIp = await _findLocalIp();
+    } on Object catch (error) {
+      _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0639\u0631\u0641 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0634\u0627\u0634\u0629: $error';
+    }
     final server = KayanScreenServer(
       delegate: this,
       port: kDefaultHttpPort,
@@ -150,29 +184,37 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     try {
       await server.start();
     } on Object catch (error) {
-      _bootError = 'مش قادر أفتح المنفذ $kDefaultHttpPort: $error';
+      _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0646\u0641\u0630 $kDefaultHttpPort: $error';
     }
     _server = server;
 
-    _beacon = await KayanDiscovery.startBeacon(
-      device: () => device,
-      broadcastAddresses: () async {
-        final fromAndroid = await _device.broadcasts();
-        if (fromAndroid.isNotEmpty) return fromAndroid;
-        return KayanDiscovery.guessBroadcasts();
-      },
-    );
+    try {
+      _beacon = await KayanDiscovery.startBeacon(
+        device: () => device,
+        broadcastAddresses: () async {
+          final fromAndroid = await _device.broadcasts();
+          if (fromAndroid.isNotEmpty) return fromAndroid;
+          return KayanDiscovery.guessBroadcasts();
+        },
+      );
+    } on Object catch (error) {
+      _bootError = '\u0645\u0634 \u0643\u0644\u0645\u0629 \u0641\u064a \u0627\u0644\u0625\u0634\u0627\u0631\u0629: $error';
+    }
 
     _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) => _publishStatus());
     _usbTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkUsb());
     _powerTimer = Timer.periodic(const Duration(seconds: 30), (_) => _applyPowerSchedule());
 
-    await _device.setScreenOn(true);
-    await _device.setBrightness(_settings.brightness);
-    await _device.enterKiosk();
-    _kioskActive = true;
-
-    notifyListeners();
+    try {
+      await _device.setScreenOn(true);
+      await _device.setBrightness(_settings.brightness);
+      await _device.enterKiosk();
+      _kioskActive = true;
+    } on Object catch (error) {
+      if (_bootError.isEmpty) {
+        _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0636\u0628\u0637 \u0634\u0627\u0634\u0629 \u0627\u0644\u062c\u0647\u0627\u0632: $error';
+      }
+    }
   }
 
   Future<String> _findLocalIp() async {

@@ -84,6 +84,17 @@ class _ScreenPageState extends State<ScreenPage> {
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
+    // The service reads its saved settings asynchronously; until that lands
+    // there is nothing to draw and nothing to pair with, so the screen shows
+    // the starting line instead of failing to build.
+    if (!service.ready) {
+      return ColoredBox(
+        color: const Color(0xFFFFFFFF),
+        child: Center(
+          child: Text(ScreenView.startupLine, style: KayanDesign.body),
+        ),
+      );
+    }
     final playback = service.playback;
     final manifest = playback.manifest;
     final products = <ProductCard>[
