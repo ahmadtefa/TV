@@ -122,6 +122,166 @@ class KayanDevice {
   String toString() => 'KayanDevice($name, $ip:$port)';
 }
 
+/// What a slot of the layout shows: images or a video.
+enum SlotKind {
+  images('images'),
+  video('video');
+
+  const SlotKind(this.wire);
+
+  final String wire;
+
+  static SlotKind fromWire(String? value) =>
+      value == 'video' ? SlotKind.video : SlotKind.images;
+}
+
+/// What a slot does when the current file's time is up.
+enum SlotMode {
+  /// Advance to the next file, wrapping to the first after the last one.
+  next('next'),
+
+  /// Stay on the first file and repeat it forever.
+  repeat('repeat');
+
+  const SlotMode(this.wire);
+
+  final String wire;
+
+  static SlotMode fromWire(String? value) =>
+      value == 'repeat' ? SlotMode.repeat : SlotMode.next;
+}
+
+/// How a file fills its slot.
+enum SlotFit {
+  /// Fill the slot and crop what does not fit. No empty bands.
+  cover('cover'),
+
+  /// Show the whole file and leave the background visible.
+  contain('contain');
+
+  const SlotFit(this.wire);
+
+  final String wire;
+
+  static SlotFit fromWire(String? value) =>
+      value == 'contain' ? SlotFit.contain : SlotFit.cover;
+}
+
+/// One part of the screen: its own files, its own order, its own behaviour.
+///
+/// The manager picks the parts; the screen never guesses how many pictures to
+/// show at once. A slot with one file and [SlotMode.repeat] shows that one
+/// picture and nothing else, which is what "صورة واحدة" means.
+class SlotSpec {
+  const SlotSpec({
+    required this.id,
+    this.kind = SlotKind.images,
+    this.files = const [],
+    this.mode = SlotMode.next,
+    this.intervalMs = kDefaultImageIntervalMs,
+    this.fit = SlotFit.cover,
+  });
+
+  /// Stable name the manager and the screen both use ("slot-1").
+  final String id;
+  final SlotKind kind;
+
+  /// File names in play order. Never paths.
+  final List<String> files;
+  final SlotMode mode;
+
+  /// How long one image stays, in milliseconds.
+  final int intervalMs;
+  final SlotFit fit;
+
+  bool get isEmpty => files.isEmpty;
+
+  /// The file to show now, or null when the slot has nothing.
+  String? fileAt(int index) {
+    if (files.isEmpty) return null;
+    if (mode == SlotMode.repeat) return files.first;
+    return files[index % files.length];
+  }
+
+  /// The index after [index], following [mode].
+  int nextIndex(int index) {
+    if (files.isEmpty) return 0;
+    if (mode == SlotMode.repeat) return 0;
+    return (index + 1) % files.length;
+  }
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'kind': kind.wire,
+        'files': files,
+        'mode': mode.wire,
+        'intervalMs': intervalMs,
+        'fit': fit.wire,
+      };
+
+  factory SlotSpec.fromJson(Map<String, Object?> json) => SlotSpec(
+        id: json['id'] as String? ?? 'slot-1',
+        kind: SlotKind.fromWire(json['kind'] as String?),
+        files: [
+          for (final file in (json['files'] as List<Object?>? ?? const []))
+            if (file is String && file.isNotEmpty) file,
+        ],
+        mode: SlotMode.fromWire(json['mode'] as String?),
+        intervalMs: clampImageInterval(
+            (json['intervalMs'] as num?)?.toInt() ?? kDefaultImageIntervalMs),
+        fit: SlotFit.fromWire(json['fit'] as String?),
+      );
+
+  SlotSpec copyWith({
+    String? id,
+    SlotKind? kind,
+    List<String>? files,
+    SlotMode? mode,
+    int? intervalMs,
+    SlotFit? fit,
+  }) =>
+      SlotSpec(
+        id: id ?? this.id,
+        kind: kind ?? this.kind,
+        files: files ?? this.files,
+        mode: mode ?? this.mode,
+        intervalMs: intervalMs ?? this.intervalMs,
+        fit: fit ?? this.fit,
+      );
+}
+
+/// Default time an image stays on screen, in milliseconds.
+const int kDefaultImageIntervalMs = 5000;
+
+/// Shortest and longest an image may stay.
+const int kMinImageIntervalMs = 1000;
+const int kMaxImageIntervalMs = 600000;
+
+int clampImageInterval(int value) => value < kMinImageIntervalMs
+    ? kMinImageIntervalMs
+    : (value > kMaxImageIntervalMs ? kMaxImageIntervalMs : value);
+
+/// How the slots are placed on the screen.
+enum Arrangement {
+  single('single'),
+  columns('columns'),
+  rows('rows'),
+  grid('grid'),
+  mainSide('main-side');
+
+  const Arrangement(this.wire);
+
+  final String wire;
+
+  static Arrangement fromWire(String? value) => switch (value) {
+        'columns' => Arrangement.columns,
+        'rows' => Arrangement.rows,
+        'grid' => Arrangement.grid,
+        'main-side' => Arrangement.mainSide,
+        _ => Arrangement.single,
+      };
+}
+
 /// One media file in a playlist, as stored on the screen's USB flash drive.
 class MediaItem {
   const MediaItem({
@@ -463,6 +623,9 @@ class LayoutSpec {
     this.imageSlots = 4,
     this.videoSlots = 0,
     this.label = '',
+    this.arrangement = Arrangement.single,
+    this.gap = 12,
+    this.slots = const [],
   });
 
   final String id;
@@ -475,6 +638,15 @@ class LayoutSpec {
 
   /// Arabic name of the template, shown in the display app.
   final String label;
+
+  /// How the parts are placed. Only read when [slots] is not empty.
+  final Arrangement arrangement;
+
+  /// Space between parts, in logical pixels.
+  final int gap;
+
+  /// The parts themselves. Empty means an older client that only sends counts.
+  final List<SlotSpec> slots;
 
   /// The templates the display app offers.
   static const List<LayoutSpec> presets = [
@@ -519,6 +691,10 @@ class LayoutSpec {
         'imageSlots': imageSlots,
         'videoSlots': videoSlots,
         'label': label,
+        if (slots.isNotEmpty) 'arrangement': arrangement.wire,
+        if (slots.isNotEmpty) 'gap': gap,
+        if (slots.isNotEmpty)
+          'slots': [for (final slot in slots) slot.toJson()],
       };
 
   factory LayoutSpec.fromJson(Map<String, Object?> json) => LayoutSpec(
@@ -526,6 +702,13 @@ class LayoutSpec {
         imageSlots: (json['imageSlots'] as num?)?.toInt() ?? 4,
         videoSlots: (json['videoSlots'] as num?)?.toInt() ?? 0,
         label: json['label'] as String? ?? '',
+        arrangement: Arrangement.fromWire(json['arrangement'] as String?),
+        gap: (json['gap'] as num?)?.toInt() ?? 12,
+        slots: [
+          for (final slot in (json['slots'] as List<Object?>? ?? const []))
+            if (slot is Map)
+              SlotSpec.fromJson(Map<String, Object?>.from(slot)),
+        ],
       );
 }
 
@@ -700,6 +883,41 @@ class PlaylistManifest {
 
   /// Slots actually used on screen.
   LayoutSpec get effectiveLayout => layout ?? LayoutSpec.fromMode(mode);
+
+  /// The parts the screen plays, newest shape first.
+  ///
+  /// A client that sends `slots` gets exactly those. A client that still sends
+  /// only `imageSlots`/`videoSlots` with the two pools gets the same panes it
+  /// always got: one video pane with every video, and the images spread over
+  /// the image panes in order.
+  List<SlotSpec> get effectiveSlots {
+    final spec = effectiveLayout;
+    if (spec.slots.isNotEmpty) return spec.slots;
+    final out = <SlotSpec>[];
+    if (spec.videoSlots > 0 && videos.isNotEmpty) {
+      out.add(SlotSpec(
+        id: 'slot-video',
+        kind: SlotKind.video,
+        files: [for (final item in videos) item.file],
+      ));
+    }
+    final panes = spec.imageSlots > 0 ? spec.imageSlots : (out.isEmpty ? 1 : 0);
+    if (panes > 0 && images.isNotEmpty) {
+      for (var pane = 0; pane < panes; pane++) {
+        final files = <String>[];
+        for (var i = pane; i < images.length; i += panes) {
+          files.add(images[i].file);
+        }
+        out.add(SlotSpec(
+          id: 'slot-image-${pane + 1}',
+          kind: SlotKind.images,
+          files: files,
+          intervalMs: clampImageInterval(images[pane % images.length].durationMs),
+        ));
+      }
+    }
+    return out;
+  }
 
   Map<String, Object?> toJson() => {
         'playlistId': playlistId,

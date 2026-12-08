@@ -369,4 +369,63 @@ void main() {
     expect(delegate.clients, 0, reason: 'سكت تاني، يبقى الضوء يطفي');
   });
 
+
+  test('slots round trip and the old counts still become slots', () {
+    final manifest = PlaylistManifest(
+      playlistId: 'pl-slots',
+      layout: const LayoutSpec(
+        id: 'custom',
+        arrangement: Arrangement.columns,
+        slots: [
+          SlotSpec(
+            id: 'slot-1',
+            kind: SlotKind.images,
+            mode: SlotMode.repeat,
+            intervalMs: 4000,
+            files: ['one.jpg'],
+          ),
+          SlotSpec(
+            id: 'slot-2',
+            kind: SlotKind.video,
+            mode: SlotMode.next,
+            files: ['v1.mp4', 'v2.mp4'],
+          ),
+        ],
+      ),
+    );
+
+    final back = PlaylistManifest.fromJson(
+        jsonDecode(jsonEncode(manifest.toJson())) as Map<String, Object?>);
+    final slots = back.effectiveSlots;
+    expect(slots, hasLength(2));
+    expect(slots.first.id, 'slot-1');
+    expect(slots.first.mode, SlotMode.repeat);
+    expect(slots.first.fileAt(5), 'one.jpg',
+        reason: 'جزء «يتكرر» بيفضل على أول ملف مهما عدّى الوقت');
+    expect(slots.last.kind, SlotKind.video);
+    expect(slots.last.fileAt(2), 'v1.mp4', reason: 'next بيلف على القائمة');
+    expect(back.effectiveLayout.arrangement, Arrangement.columns);
+
+    // An older client sends only the counts and the two pools.
+    final legacy = PlaylistManifest.fromJson({
+      'playlistId': 'pl-legacy',
+      'mode': 'both',
+      'layout': {'id': 'images_2_video', 'imageSlots': 2, 'videoSlots': 1},
+      'images': [
+        {'file': 'a.jpg', 'kind': 'image', 'durationMs': 3000},
+        {'file': 'b.jpg', 'kind': 'image', 'durationMs': 3000},
+        {'file': 'c.jpg', 'kind': 'image', 'durationMs': 3000},
+      ],
+      'videos': [
+        {'file': 'v.mp4', 'kind': 'video'},
+      ],
+    });
+    final converted = legacy.effectiveSlots;
+    expect(converted, hasLength(3));
+    expect(converted.first.kind, SlotKind.video);
+    expect(converted[1].files, ['a.jpg', 'c.jpg']);
+    expect(converted[2].files, ['b.jpg']);
+    expect(converted[1].intervalMs, 3000);
+  });
+
 }
