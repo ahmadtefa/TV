@@ -429,6 +429,41 @@ void main() {
     expect(converted[1].intervalMs, 3000);
   });
 
+  test('الدوران: افتراضي 0، والقيم المسموحة 0/90/180/270 بس', () {
+    PlaylistManifest withRotation(Object rotation) => PlaylistManifest.fromJson({
+          'playlistId': 'pl-rot',
+          'layout': {
+            'id': 'custom',
+            'slots': [
+              {
+                'id': 'slot-1',
+                'kind': 'images',
+                'files': ['a.jpg'],
+                'rotation': rotation,
+              },
+            ],
+          },
+        });
+    expect(
+        PlaylistManifest.fromJson({
+          'playlistId': 'pl-rot-default',
+          'layout': {
+            'id': 'custom',
+            'slots': [
+              {'id': 'slot-1', 'files': ['a.jpg']},
+            ],
+          },
+        }).effectiveSlots.first.rotation,
+        0);
+    for (final value in [0, 90, 180, 270]) {
+      expect(withRotation(value).effectiveSlots.first.rotation, value);
+      expect(withRotation(value).slotProblems, isEmpty);
+    }
+    final bad = withRotation(45);
+    expect(bad.slotProblems, isNotEmpty, reason: '45 مش من الأربعة');
+    expect(bad.slotProblems.first.error, contains('الدوران'));
+  });
+
   test('حجم خط التيكر: افتراضي 48، من 24 لـ120', () {
     expect(const TickerConfig().fontSize, 48);
     PlaylistManifest withSize(Object size) => PlaylistManifest.fromJson({

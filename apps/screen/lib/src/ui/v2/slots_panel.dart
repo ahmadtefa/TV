@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
@@ -147,11 +148,40 @@ class SlotsPanel extends StatelessWidget {
     } else {
       content = const SizedBox.shrink();
     }
+    final turns = (slot.rotation ~/ 90) % 4;
+    final frame = ColoredBox(color: const Color(0xFF000000), child: content);
+    if (turns == 0) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: SizedBox.expand(child: frame),
+      );
+    }
+    // The picture is fitted into a box the size of the part turned on its side,
+    // then painted turned. The clip stays on the part, so a turned picture
+    // still fills it instead of leaving two black bands.
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: ColoredBox(
-        color: const Color(0xFF000000),
-        child: SizedBox.expand(child: content),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final swapped = turns.isOdd;
+          final inner = swapped
+              ? Size(constraints.maxHeight, constraints.maxWidth)
+              : Size(constraints.maxWidth, constraints.maxHeight);
+          return OverflowBox(
+            minWidth: inner.width,
+            maxWidth: inner.width,
+            minHeight: inner.height,
+            maxHeight: inner.height,
+            child: Transform.rotate(
+              angle: turns * math.pi / 2,
+              child: SizedBox(
+                width: inner.width,
+                height: inner.height,
+                child: frame,
+              ),
+            ),
+          );
+        },
       ),
     );
   }

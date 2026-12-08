@@ -126,6 +126,7 @@ class _ScreenPageState extends State<ScreenPage> {
           index: slot.index,
           count: slot.spec.files.length,
           hasVideo: slot.spec.kind == SlotKind.video,
+          rotation: slot.spec.rotation,
         ),
     ];
     final slotSurfaces = <String, Widget>{

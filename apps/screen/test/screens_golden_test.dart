@@ -20,7 +20,12 @@ String _solidPng(Directory dir, String name, int red, int green, int blue) {
   for (var y = 0; y < height; y++) {
     raw.addByte(0);
     for (var x = 0; x < width; x++) {
-      raw.add([red, green, blue]);
+      // A light band across the top, so a rotated picture looks rotated in the
+      // golden instead of being a flat block of colour.
+      final band = y < height ~/ 3;
+      raw.add(band
+          ? [(red + 255) ~/ 2, (green + 255) ~/ 2, (blue + 255) ~/ 2]
+          : [red, green, blue]);
     }
   }
   final compressed = ZLibEncoder().convert(raw.toBytes());
@@ -138,6 +143,20 @@ void main() {
     '37-slots-waiting': both.copyWith(
       waiting: true,
       slots: const [],
+    ),
+    '38-slots-rotated': both.copyWith(
+      slots: [
+        for (var index = 0; index < 4; index++)
+          SlotView(
+            id: 'slot-${index + 1}',
+            title: 'جزء ${index + 1}',
+            imagePath: slotPictures[index],
+            rotation: const [0, 90, 180, 270][index],
+            index: index,
+            count: 1,
+          ),
+      ],
+      arrangement: Arrangement.grid,
     ),
     '36-slots-contain': both.copyWith(
       slots: parts(count: 2, fit: SlotFit.contain),

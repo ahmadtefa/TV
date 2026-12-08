@@ -19,6 +19,7 @@ class SlotView {
     this.index = 0,
     this.count = 0,
     this.hasVideo = false,
+    this.rotation = 0,
   });
 
   final String id;
@@ -31,6 +32,9 @@ class SlotView {
   final int index;
   final int count;
   final bool hasVideo;
+
+  /// Quarter turns clockwise: 0, 90, 180 or 270.
+  final int rotation;
 }
 
 class ProductCard {

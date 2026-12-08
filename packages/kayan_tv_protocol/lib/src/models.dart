@@ -180,6 +180,7 @@ class SlotSpec {
     this.play = SlotMode.next,
     this.intervalMs = kDefaultImageIntervalMs,
     this.fit = SlotFit.cover,
+    this.rotation = 0,
   });
 
   /// Stable name the manager and the screen both use ("slot-1").
@@ -193,6 +194,11 @@ class SlotSpec {
   /// How long one image stays, in milliseconds.
   final int intervalMs;
   final SlotFit fit;
+
+  /// Quarter turns clockwise for the pictures in this part: 0, 90, 180 or 270.
+  final int rotation;
+
+  static const List<int> rotations = [0, 90, 180, 270];
 
   bool get isEmpty => files.isEmpty;
 
@@ -217,6 +223,7 @@ class SlotSpec {
         'play': play.wire,
         'intervalMs': intervalMs,
         'fit': fit.wire,
+        'rotation': rotation,
       };
 
   factory SlotSpec.fromJson(Map<String, Object?> json) => SlotSpec(
@@ -232,6 +239,7 @@ class SlotSpec {
         intervalMs: (json['intervalMs'] as num?)?.toInt() ??
             kDefaultImageIntervalMs,
         fit: SlotFit.fromWire(json['fit'] as String?),
+        rotation: (json['rotation'] as num?)?.toInt() ?? 0,
       );
 
   SlotSpec copyWith({
@@ -1034,6 +1042,13 @@ class PlaylistManifest {
           error: '$label: مدة الصورة لازم تكون من $kMinImageIntervalMs لـ'
               '$kMaxImageIntervalMs مللي ثانية',
           fix: 'عدّل intervalMs، أو شيله والشاشة هتستخدم 5000.',
+        ));
+      }
+      if (!SlotSpec.rotations.contains(slot.rotation)) {
+        problems.add((
+          error: '$label: قيمة الدوران ${slot.rotation} مش من 0 أو 90 أو 180 '
+              'أو 270',
+          fix: 'ابعت rotation واحدة من 0 أو 90 أو 180 أو 270.',
         ));
       }
       for (final file in slot.files) {
