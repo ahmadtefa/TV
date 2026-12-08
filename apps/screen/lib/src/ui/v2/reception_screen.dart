@@ -711,7 +711,16 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final travel = constraints.maxWidth * 2;
+                // The line has to cross the whole strip and its own width, so
+                // the wait between passes is the width plus the text, not a
+                // guessed multiple of the strip.
+                final painter = TextPainter(
+                  text: TextSpan(text: widget.text, style: style),
+                  textDirection: TextDirection.rtl,
+                  maxLines: 1,
+                )..layout();
+                final textWidth = painter.width;
+                final travel = constraints.maxWidth + textWidth;
                 final duration = Duration(
                   milliseconds: (travel / widget.speed * 1000)
                       .round()
@@ -726,18 +735,23 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                     builder: (context, child) {
                       // Right to left starts at the right edge and walks out;
                       // left to right starts off the left edge and comes in.
+                      // The line enters from the far edge and leaves past the
+                      // other one, so no pass ever leaves the strip empty for
+                      // longer than the line itself. The phase starts the line
+                      // fully inside, so the strip is never blank on the first
+                      // frame after a change.
+                      final phase = (widget.leftToRight ? textWidth : constraints.maxWidth) / travel;
+                      final progress = (_controller.value + phase) % 1.0;
                       final offset = widget.leftToRight
-                          ? _controller.value * travel
-                          : -_controller.value * travel;
+                          ? -textWidth + progress * travel
+                          : constraints.maxWidth - progress * travel;
                       return Transform.translate(
                         offset: Offset(offset, 0),
                         child: child,
                       );
                     },
                     child: Align(
-                      alignment: widget.leftToRight
-                          ? Alignment.centerLeft
-                          : Alignment.centerRight,
+                      alignment: Alignment.centerLeft,
                       child: Text(
                         widget.text,
                         style: style,

@@ -79,7 +79,7 @@ class KayanScreenServer {
     required this.delegate,
     this.port = kDefaultHttpPort,
     this.pin = '',
-    this.seenWindow = const Duration(seconds: 45),
+    this.seenWindow = const Duration(seconds: 30),
     this.sweepEvery = const Duration(seconds: 5),
   });
 
@@ -93,7 +93,9 @@ class KayanScreenServer {
   /// request. The manager program sends files and reads the status over plain
   /// HTTP and only holds the event socket while its window is open, so a light
   /// that waited for a socket would say "not connected" while the screen is
-  /// busy receiving a show from that same manager.
+  /// busy receiving a show from that same manager. Thirty seconds keeps the
+  /// light honest without flickering: a manager that closed its window is red
+  /// on the next sweep, and one that is only sending files stays green.
   final Duration seenWindow;
 
   /// How often expired clients are dropped and the lights are told.
