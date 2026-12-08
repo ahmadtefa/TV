@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import 'design.dart';
 import 'screen_state.dart';
+import 'slots_panel.dart';
 
 /// The reception screen exactly as spec 709 v2.3 describes it: a top bar, a
 /// one-section status bar, the image and video panels, the ticker, and the
@@ -20,6 +21,7 @@ class ReceptionScreen extends StatelessWidget {
     this.onKioskEnter,
     this.onKioskCancel,
     this.videoSurface,
+    this.slotSurfaces,
   });
 
   final ScreenView view;
@@ -32,6 +34,9 @@ class ReceptionScreen extends StatelessWidget {
 
   /// The live video surface, when the app has one playing.
   final Widget? videoSurface;
+
+  /// A video surface per slot id, for the parts layout.
+  final Map<String, Widget>? slotSurfaces;
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +162,13 @@ class ReceptionScreen extends StatelessWidget {
     if (view.startup) {
       return _Startup(logoPath: view.brandLogoPath, storeName: view.storeName);
     }
+    if (view.waiting) {
+      return _Startup(logoPath: view.brandLogoPath, storeName: view.storeName);
+    }
     if (view.empty) return _EmptyContent(mode: view.mode);
+    if (view.slots.isNotEmpty) {
+      return SlotsPanel(view: view, surfaces: slotSurfaces ?? const {});
+    }
     switch (view.mode) {
       case ScreenMode.both:
         return Row(

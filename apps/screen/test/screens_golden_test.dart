@@ -1,12 +1,85 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kayan_screen/src/ui/v2/reception_screen.dart';
 import 'package:kayan_screen/src/ui/v2/screen_state.dart';
+import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 /// Renders the twelve reception-screen states from spec 709 v2.3 (section 9)
 /// at the exported size, 3420 × 2160 (1710 × 1080 logical at 2×), so each one
 /// can be looked at as an image.
+/// A solid-colour picture on disk, so the parts layout can be looked at with
+/// something in it instead of black rectangles.
+String _solidPng(Directory dir, String name, int red, int green, int blue) {
+  const width = 32;
+  const height = 18;
+  final raw = BytesBuilder();
+  for (var y = 0; y < height; y++) {
+    raw.addByte(0);
+    for (var x = 0; x < width; x++) {
+      raw.add([red, green, blue]);
+    }
+  }
+  final compressed = ZLibEncoder().convert(raw.toBytes());
+  int crc(List<int> bytes) {
+    var value = 0xFFFFFFFF;
+    for (final byte in bytes) {
+      value ^= byte;
+      for (var bit = 0; bit < 8; bit++) {
+        value = (value & 1) == 1
+            ? (value >> 1) ^ 0xEDB88320
+            : value >> 1;
+      }
+    }
+    return value ^ 0xFFFFFFFF;
+  }
+
+  Uint8List chunk(String type, List<int> body) {
+    final out = BytesBuilder()
+      ..add(_be32(body.length))
+      ..add(type.codeUnits)
+      ..add(body);
+    final typeAndBody = [...type.codeUnits, ...body];
+    return (out..add(_be32(crc(typeAndBody)))).toBytes();
+  }
+
+  final png = BytesBuilder()
+    ..add([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+    ..add(chunk('IHDR', [
+      ..._be32(width),
+      ..._be32(height),
+      8,
+      2,
+      0,
+      0,
+      0,
+    ]))
+    ..add(chunk('IDAT', compressed))
+    ..add(chunk('IEND', const []));
+  final file = File('${dir.path}/$name')..writeAsBytesSync(png.toBytes());
+  return file.path;
+}
+
+List<int> _be32(int value) => [
+      (value >> 24) & 0xFF,
+      (value >> 16) & 0xFF,
+      (value >> 8) & 0xFF,
+      value & 0xFF,
+    ];
+
+final List<String> slotPictures = () {
+  final dir = Directory.systemTemp.createTempSync('kayan-goldens');
+  return [
+    _solidPng(dir, 'one.png', 0xC9, 0xA2, 0x6B),
+    _solidPng(dir, 'two.png', 0x8F, 0xB3, 0x9A),
+    _solidPng(dir, 'three.png', 0x6B, 0x8F, 0xC9),
+    _solidPng(dir, 'four.png', 0xC9, 0x6B, 0x8F),
+  ];
+}();
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +92,19 @@ void main() {
     await loader.load();
   });
 
+  /// Four parts with a picture each, for the arrangement goldens.
+  List<SlotView> parts({int count = 4, SlotFit fit = SlotFit.cover}) => [
+        for (var index = 0; index < count; index++)
+          SlotView(
+            id: 'slot-${index + 1}',
+            title: 'جزء ${index + 1}',
+            imagePath: slotPictures[index % slotPictures.length],
+            fit: fit,
+            index: index,
+            count: 3,
+          ),
+      ];
+
   const both = ScreenView(
     beaconLine: 'ببعت إشارة على 47801 · 192.168.1.24 · 148 إشارة · آخر واحدة 17:34:52',
     volumeSummary: 'شايفة 2 مكان تخزين',
@@ -27,6 +113,36 @@ void main() {
   final videosOnly = both.copyWith(mode: ScreenMode.videos);
 
   final states = <String, ScreenView>{
+    // The parts layout, one golden per arrangement.
+    '30-slots-single': both.copyWith(slots: parts(count: 1)),
+    '31-slots-columns': both.copyWith(
+      slots: parts(count: 4),
+      arrangement: Arrangement.columns,
+    ),
+    '32-slots-rows': both.copyWith(
+      slots: parts(count: 3),
+      arrangement: Arrangement.rows,
+    ),
+    '33-slots-grid': both.copyWith(
+      slots: parts(count: 4),
+      arrangement: Arrangement.grid,
+    ),
+    '34-slots-grid-odd': both.copyWith(
+      slots: parts(count: 3),
+      arrangement: Arrangement.grid,
+    ),
+    '35-slots-main-side': both.copyWith(
+      slots: parts(count: 4),
+      arrangement: Arrangement.mainSide,
+    ),
+    '37-slots-waiting': both.copyWith(
+      waiting: true,
+      slots: const [],
+    ),
+    '36-slots-contain': both.copyWith(
+      slots: parts(count: 2, fit: SlotFit.contain),
+      arrangement: Arrangement.columns,
+    ),
     '01-both': both,
     '02-images-only': imagesOnly,
     '03-videos-only': videosOnly,
@@ -168,9 +284,15 @@ void main() {
       );
       // The logo is decoded off the fake clock, so give the real event loop a
       // moment to finish the codecs before the frame is captured.
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      });
+      // The logo and the part pictures are decoded off the fake clock, so give
+      // the real event loop a few rounds to finish the codecs before the frame
+      // is captured.
+      for (var round = 0; round < 4; round++) {
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 120));
+        });
+        await tester.pump(const Duration(milliseconds: 20));
+      }
       // The ticker runs for ever, so the screen never settles; pump a fixed
       // slice instead and every run lands on the same frame.
       await tester.pump(const Duration(milliseconds: 50));

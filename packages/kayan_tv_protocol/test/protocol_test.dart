@@ -429,6 +429,64 @@ void main() {
     expect(converted[1].intervalMs, 3000);
   });
 
+  test('قايمة أجزاء فاضية مقبولة ومعناها شاشة انتظار', () {
+    final manifest = PlaylistManifest.fromJson({
+      'playlistId': 'pl-empty',
+      'layout': {
+        'id': 'custom',
+        'slots': <Object?>[],
+      },
+    });
+    expect(manifest.effectiveLayout.explicitSlots, isTrue,
+        reason: 'العميل قال «مفيش أجزاء» بالقصد');
+    expect(manifest.slotProblems, isEmpty, reason: 'مفيش خطأ، يبقى 200');
+    expect(manifest.effectiveSlots, isEmpty,
+        reason: 'الشاشة تستنى بدل ما ترجع للعدد القديم');
+  });
+
+  test('cover و contain الاتنين مقبولين، وأي قيمة تانية تبقى cover', () {
+    PlaylistManifest withFit(String fit) => PlaylistManifest.fromJson({
+          'playlistId': 'pl-fit',
+          'layout': {
+            'id': 'custom',
+            'slots': [
+              {
+                'id': 'slot-1',
+                'kind': 'images',
+                'files': ['a.jpg'],
+                'fit': fit,
+              },
+            ],
+          },
+        });
+    expect(withFit('cover').effectiveSlots.first.fit, SlotFit.cover);
+    expect(withFit('contain').effectiveSlots.first.fit, SlotFit.contain);
+    expect(withFit('fill').effectiveSlots.first.fit, SlotFit.cover,
+        reason: 'قيمة مش معروفة بترجع للأمان: تملأ الجزء');
+    expect(withFit('contain').slotProblems, isEmpty);
+  });
+
+  test('الدورة بقت على كل جزء لوحده: مفيش جمع مدد', () {
+    final manifest = PlaylistManifest.fromJson({
+      'playlistId': 'pl-cycle',
+      'layout': {
+        'id': 'custom',
+        'arrangement': 'columns',
+        'slots': [
+          {'id': 'slot-1', 'kind': 'images', 'intervalMs': 5000, 'files': ['a.jpg']},
+          {'id': 'slot-2', 'kind': 'video', 'files': ['v.mp4']},
+        ],
+      },
+    });
+    final slots = manifest.effectiveSlots;
+    expect(slots, hasLength(2));
+    expect(slots.first.intervalMs, 5000);
+    expect(slots.last.kind, SlotKind.video,
+        reason: 'الجزء التاني فيديو ومؤقته من الفيديو نفسه');
+    expect(manifest.toJson().containsKey('totalMs'), isFalse,
+        reason: 'مفيش حقل بيجمع مدد الأجزاء: كل جزء بيدور لوحده');
+  });
+
 
   test('a bad layout is refused before anything is applied', () async {
     final delegate = _FakeDelegate(device);
@@ -468,10 +526,6 @@ void main() {
             'slots': slots,
           },
         };
-
-    final empty = await apply(withSlots(const []));
-    expect(empty.$1, 400);
-    expect(empty.$2['error'], contains('عدد الأجزاء'));
 
     final seven = await apply(withSlots([
       for (var i = 1; i <= 7; i++)
@@ -516,6 +570,15 @@ void main() {
     expect(ok.$1, 200);
     expect(delegate.lastManifest!.revision, 5);
     expect(delegate.lastManifest!.allItems.map((i) => i.file), contains('a.jpg'));
+
+    // An empty list is a real choice: the call is accepted and the screen
+    // waits with its logo and name instead of showing an error.
+    final empty = await apply(withSlots(const [], revision: 6));
+    expect(empty.$1, 200);
+    final waiting = await api.status();
+    expect(waiting.revision, 6, reason: 'التطبيق اتنفذ والشاشة لسه بترد');
+    expect(delegate.lastManifest!.effectiveSlots, isEmpty,
+        reason: 'الشاشة بتستنى بدل ما تعرض حاجة قديمة');
 
     final older = await apply(withSlots([
       {'id': 'slot-1', 'kind': 'images', 'files': ['b.jpg']},

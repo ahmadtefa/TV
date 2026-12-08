@@ -944,14 +944,17 @@ class PlaylistManifest {
     // A client that only sends the old counts is converted, not validated.
     if (!spec.explicitSlots) return const [];
     final problems = <({String error, String fix})>[];
-    if (spec.slots.isEmpty || spec.slots.length > kMaxSlots) {
+    if (spec.slots.length > kMaxSlots) {
       return [
         (
-          error: 'عدد الأجزاء لازم يكون من 1 لـ$kMaxSlots',
-          fix: 'ابعت من جزء واحد لـ$kMaxSlots أجزاء في layout.slots.',
+          error: 'عدد الأجزاء أكتر من $kMaxSlots',
+          fix: 'قلّل الأجزاء لـ$kMaxSlots أو أقل.',
         )
       ];
     }
+    // An empty list is a real choice: the manager cleared the screen. It is
+    // accepted, and the screen shows the waiting screen until content comes.
+    if (spec.slots.isEmpty) return const [];
     final seen = <String>{};
     for (final slot in spec.slots) {
       if (slot.id.trim().isEmpty) {
@@ -1032,6 +1035,9 @@ class PlaylistManifest {
   List<SlotSpec> get effectiveSlots {
     final spec = effectiveLayout;
     if (spec.slots.isNotEmpty) return spec.slots;
+    // The client speaks the new shape and sent nothing on purpose: the screen
+    // waits instead of falling back to the old counts.
+    if (spec.explicitSlots) return const [];
     final out = <SlotSpec>[];
     if (spec.videoSlots > 0 && videos.isNotEmpty) {
       out.add(SlotSpec(

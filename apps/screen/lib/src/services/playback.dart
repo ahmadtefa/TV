@@ -101,6 +101,14 @@ class PlaybackController extends ChangeNotifier {
     return (slot.positionMs / total).clamp(0.0, 1.0);
   }
 
+  /// The manager's title for a file, or null when it sent none.
+  String? titleOf(String file) {
+    for (final item in [...images, ...videos]) {
+      if (item.file == file && item.title.isNotEmpty) return item.title;
+    }
+    return null;
+  }
+
   /// Every part, for the status the manager reads.
   List<Map<String, Object?>> nowPlaying() => [
         for (final slot in _slots)

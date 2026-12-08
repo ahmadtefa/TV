@@ -112,6 +112,30 @@ class _ScreenPageState extends State<ScreenPage> {
     final hasVideo =
         controller != null && controller.value.isInitialized && !playback.suspended;
 
+    final layout = manifest.effectiveLayout;
+    final slotViews = <SlotView>[
+      for (final slot in playback.slots)
+        SlotView(
+          id: slot.spec.id,
+          title: slot.file == null
+              ? ''
+              : (playback.titleOf(slot.file!) ?? slot.file!),
+          imagePath:
+              slot.file == null ? null : _mediaPath(service, slot.file!),
+          fit: slot.spec.fit,
+          index: slot.index,
+          count: slot.spec.files.length,
+          hasVideo: slot.spec.kind == SlotKind.video,
+        ),
+    ];
+    final slotSurfaces = <String, Widget>{
+      for (final slot in playback.slots)
+        if (!playback.suspended &&
+            slot.video != null &&
+            slot.video!.value.isInitialized)
+          slot.spec.id: VideoPlayer(slot.video!),
+    };
+
     final (problemTitle, problemFix) = _problem(service);
 
     final view = ScreenView(
@@ -129,6 +153,9 @@ class _ScreenPageState extends State<ScreenPage> {
       videos: videos,
       nowVideo: nowIndex < 0 ? 0 : nowIndex,
       videoProgress: playback.progress,
+      slots: slotViews,
+      arrangement: layout.arrangement,
+      gap: layout.gap,
       tickerEnabled:
           manifest.ticker.enabled && manifest.ticker.text.trim().isNotEmpty,
       tickerText: manifest.ticker.text,
@@ -144,6 +171,7 @@ class _ScreenPageState extends State<ScreenPage> {
       callActive: service.call != null,
       callFrom: service.call?.from ?? '',
       startup: !service.started,
+      waiting: layout.explicitSlots && layout.slots.isEmpty,
       empty: manifest.playlistId.isEmpty,
       problemTitle: problemTitle,
       problemFix: problemFix,
@@ -171,6 +199,7 @@ class _ScreenPageState extends State<ScreenPage> {
         child: ReceptionScreen(
           view: view,
           videoSurface: hasVideo ? VideoPlayer(controller) : null,
+      slotSurfaces: slotSurfaces,
           passwordField: TextField(
             controller: _password,
             obscureText: true,

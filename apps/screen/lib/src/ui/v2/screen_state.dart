@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 /// Everything the reception screen can show, as plain data, so the same
 /// widgets can be driven by the live service and by the golden tests.
@@ -6,6 +7,31 @@ import 'package:flutter/widgets.dart';
 /// Every string here is the official text from spec 709 v2.3, written exactly
 /// as it appears on the screen.
 enum ScreenMode { both, images, videos }
+
+/// One part of the screen, as the layout needs it: where its picture is, how
+/// it is fitted, and where it is in its own list.
+class SlotView {
+  const SlotView({
+    required this.id,
+    this.title = '',
+    this.imagePath,
+    this.fit = SlotFit.cover,
+    this.index = 0,
+    this.count = 0,
+    this.hasVideo = false,
+  });
+
+  final String id;
+  final String title;
+
+  /// The picture on the flash drive, or null when the part is empty or shows a
+  /// video the player owns.
+  final String? imagePath;
+  final SlotFit fit;
+  final int index;
+  final int count;
+  final bool hasVideo;
+}
 
 class ProductCard {
   const ProductCard(this.name, this.tone, this.icon, {this.imagePath});
@@ -32,6 +58,9 @@ class ScreenView {
     this.headerVisible = true,
     this.showDiagnosticsPeek = false,
     this.mode = ScreenMode.both,
+    this.slots = const [],
+    this.arrangement = Arrangement.single,
+    this.gap = 12,
     this.online = true,
     this.products = demoProducts,
     this.videos = demoVideos,
@@ -55,6 +84,7 @@ class ScreenView {
     this.problemTitle = '',
     this.problemFix = '',
     this.startup = false,
+    this.waiting = false,
     this.empty = false,
     this.kioskExit = false,
     this.kioskError = false,
@@ -81,6 +111,14 @@ class ScreenView {
   /// header is hidden so the signal and storage lines are never lost.
   final bool showDiagnosticsPeek;
   final ScreenMode mode;
+
+  /// The parts of the screen, in order. Empty falls back to the older
+  /// two-panel layout.
+  final List<SlotView> slots;
+  final Arrangement arrangement;
+
+  /// Space between the parts, in logical pixels.
+  final int gap;
   final bool online;
   final List<ProductCard> products;
   final List<VideoCard> videos;
@@ -128,6 +166,9 @@ class ScreenView {
   final String problemFix;
 
   final bool startup;
+
+  /// The manager cleared the screen: the logo and the name wait for content.
+  final bool waiting;
   final bool empty;
   final bool kioskExit;
   final bool kioskError;
@@ -168,6 +209,9 @@ class ScreenView {
 
   ScreenView copyWith({
     ScreenMode? mode,
+    List<SlotView>? slots,
+    Arrangement? arrangement,
+    int? gap,
     List<ProductCard>? products,
     List<VideoCard>? videos,
     bool? online,
@@ -177,6 +221,7 @@ class ScreenView {
     String? problemTitle,
     String? problemFix,
     bool? startup,
+    bool? waiting,
     bool? empty,
     bool? kioskExit,
     bool? kioskError,
@@ -210,6 +255,9 @@ class ScreenView {
         headerVisible: headerVisible ?? this.headerVisible,
         showDiagnosticsPeek: showDiagnosticsPeek ?? this.showDiagnosticsPeek,
         mode: mode ?? this.mode,
+        slots: slots ?? this.slots,
+        arrangement: arrangement ?? this.arrangement,
+        gap: gap ?? this.gap,
         online: online ?? this.online,
         products: products ?? this.products,
         videos: videos ?? this.videos,
@@ -233,6 +281,7 @@ class ScreenView {
         problemTitle: problemTitle ?? this.problemTitle,
         problemFix: problemFix ?? this.problemFix,
         startup: startup ?? this.startup,
+        waiting: waiting ?? this.waiting,
         empty: empty ?? this.empty,
         kioskExit: kioskExit ?? this.kioskExit,
         kioskError: kioskError ?? this.kioskError,

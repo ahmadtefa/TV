@@ -1,0 +1,151 @@
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+
+import 'screen_state.dart';
+
+/// The parts of the screen, placed the way the manager asked for.
+///
+/// Every part is drawn on black and fitted by its own setting: `cover` fills
+/// the part and crops what does not fit, `contain` keeps the whole picture
+/// with black around it. A part with nothing in it stays black; the layout
+/// never leaves a hole where a part should be.
+class SlotsPanel extends StatelessWidget {
+  const SlotsPanel({
+    super.key,
+    required this.view,
+    this.surfaces = const {},
+  });
+
+  final ScreenView view;
+
+  /// A video surface per slot id, owned by the player.
+  final Map<String, Widget> surfaces;
+
+  @override
+  Widget build(BuildContext context) {
+    final slots = view.slots;
+    if (slots.isEmpty) return const SizedBox.shrink();
+    final gap = view.gap.toDouble();
+    switch (view.arrangement) {
+      case Arrangement.single:
+        return _pane(slots.first);
+      case Arrangement.columns:
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _withGaps(
+            [for (final slot in slots) Expanded(child: _pane(slot))],
+            gap,
+            horizontal: true,
+          ),
+        );
+      case Arrangement.rows:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _withGaps(
+            [for (final slot in slots) Expanded(child: _pane(slot))],
+            gap,
+            horizontal: false,
+          ),
+        );
+      case Arrangement.grid:
+        return _grid(slots, gap);
+      case Arrangement.mainSide:
+        return _mainSide(slots, gap);
+    }
+  }
+
+  /// Two to a row, equal height. A last row with a single part keeps it at
+  /// half the width and leaves the other half as background.
+  Widget _grid(List<SlotView> slots, double gap) {
+    final rows = <Widget>[];
+    for (var index = 0; index < slots.length; index += 2) {
+      final pair = slots.skip(index).take(2).toList();
+      rows.add(Expanded(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _pane(pair.first)),
+            if (pair.length == 2) ...[
+              SizedBox(width: gap),
+              Expanded(child: _pane(pair[1])),
+            ] else
+              Expanded(child: const SizedBox.shrink()),
+          ],
+        ),
+      ));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _withGaps(rows, gap, horizontal: false),
+    );
+  }
+
+  /// The first part takes a third of the width; the rest share the other two
+  /// thirds, stacked.
+  Widget _mainSide(List<SlotView> slots, double gap) {
+    final main = slots.first;
+    final side = slots.skip(1).toList();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 3333, child: _pane(main)),
+        if (side.isNotEmpty) ...[
+          SizedBox(width: gap),
+          Expanded(
+            flex: 6667,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _withGaps(
+                [for (final slot in side) Expanded(child: _pane(slot))],
+                gap,
+                horizontal: false,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _withGaps(List<Widget> children, double gap, {required bool horizontal}) {
+    final out = <Widget>[];
+    for (var index = 0; index < children.length; index++) {
+      if (index > 0) {
+        out.add(horizontal ? SizedBox(width: gap) : SizedBox(height: gap));
+      }
+      out.add(children[index]);
+    }
+    return out;
+  }
+
+  /// One part: its picture, its video, or black.
+  Widget _pane(SlotView slot) {
+    final surface = surfaces[slot.id];
+    Widget content;
+    if (surface != null) {
+      content = FittedBox(
+        fit: slot.fit == SlotFit.cover ? BoxFit.cover : BoxFit.contain,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: 16,
+          height: 9,
+          child: surface,
+        ),
+      );
+    } else if (slot.imagePath != null && slot.imagePath!.isNotEmpty) {
+      content = Image.file(
+        File(slot.imagePath!),
+        fit: slot.fit == SlotFit.cover ? BoxFit.cover : BoxFit.contain,
+        errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+      );
+    } else {
+      content = const SizedBox.shrink();
+    }
+    return ColoredBox(
+      color: const Color(0xFF000000),
+      child: SizedBox.expand(child: content),
+    );
+  }
+}
