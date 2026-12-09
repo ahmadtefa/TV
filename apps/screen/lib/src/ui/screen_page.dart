@@ -188,11 +188,7 @@ class _ScreenPageState extends State<ScreenPage> {
       tickerColor: manifest.ticker.color,
       // A ticker that names its own family keeps it; one that does not follows
       // the show's font like the rest of the screen.
-      tickerFontFamily: manifest.ticker.fontFamily == TickerConfig.defaultFontFamily
-          ? (showFont ?? KayanFonts.fallback)
-          : (KayanFonts.resolve(manifest.ticker.fontFamily) ??
-              showFont ??
-              KayanFonts.fallback),
+      tickerFontFamily: _tickerFamily(manifest, showFont),
       tickerFontSize: manifest.ticker.fontSize,
       tickerBold: manifest.ticker.bold,
       tickerSpeed: manifest.ticker.speed,
@@ -276,6 +272,16 @@ class _ScreenPageState extends State<ScreenPage> {
 
   /// Which of the three problem boxes the screen shows, if any. The text is
   /// the official text from spec 709 v2.3, section 9.
+  /// The family the ticker line draws with: its own when it names one, else the
+  /// show's. [KayanFonts.system] means the device font.
+  String _tickerFamily(PlaylistManifest manifest, String showFont) {
+    final own = manifest.ticker.fontFamily == TickerConfig.defaultFontFamily
+        ? null
+        : KayanFonts.resolve(manifest.ticker.fontFamily);
+    final chosen = own ?? showFont;
+    return chosen.isEmpty ? KayanFonts.system : chosen;
+  }
+
   (String, String) _problem(ScreenService service) {
     final media = service.media;
     // No flash drive is not a problem: the screen keeps working on its own
