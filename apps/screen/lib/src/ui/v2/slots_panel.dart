@@ -134,15 +134,9 @@ class SlotsPanel extends StatelessWidget {
     final surface = surfaces[slot.id];
     Widget content;
     if (surface != null) {
-      content = FittedBox(
-        fit: slot.fit == SlotFit.cover ? BoxFit.cover : BoxFit.contain,
-        clipBehavior: Clip.hardEdge,
-        child: SizedBox(
-          width: 16,
-          height: 9,
-          child: surface,
-        ),
-      );
+      // The engine's own viewport: it fills the part and does its own cover
+      // or contain, so a picture that is not 16:9 is not boxed inside a strip.
+      content = SizedBox.expand(child: surface);
     } else if (slot.imagePath != null && slot.imagePath!.isNotEmpty) {
       content = LayoutBuilder(
         builder: (context, constraints) {

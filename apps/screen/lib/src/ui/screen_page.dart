@@ -1,17 +1,21 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:video_player/video_player.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 
 import '../build_info.dart';
 import '../health_line.dart';
+import '../services/playback.dart';
 import '../services/screen_service.dart';
+import '../services/video_engine.dart';
 import 'v2/design.dart';
 import 'v2/fonts.dart';
 import 'v2/reception_screen.dart';
 import 'v2/screen_state.dart';
+import 'v2/video_diagnostic.dart';
 
 /// The one screen the reception sees, built from spec 709 v2.3.
 ///
@@ -116,6 +120,125 @@ class _ScreenPageState extends State<ScreenPage> {
     });
   }
 
+  /// The video diagnosis the screen prints over everything while the show has
+  /// a video in it: the engine, the device, where it looked, what it found,
+  /// what the decoder reported, and the exact error. It is what the screen is
+  /// being asked about, so it stays until the video plays or the show changes.
+  VideoDiagnostic? _videoDiagnostic(
+    ScreenService service,
+    PlaybackController playback,
+    BuildContext context,
+  ) {
+    final videoSlots = [
+      for (final slot in playback.slots)
+        if (slot.spec.kind == SlotKind.video && slot.spec.files.isNotEmpty) slot,
+    ];
+    if (videoSlots.isEmpty && playback.videos.isEmpty) return null;
+
+    final media = service.media;
+    final lines = <String>[
+      'المحرك: ${EngineVideo.engineName} — فك الترميز: سوفتوير (hwdec=no)',
+      'النسخة: ${installedVersionCode()} — نسخة تشخيصية',
+      ...service.deviceLines,
+      'الشاشة: ${_displayLine(context)}',
+      'مكان المحتوى: ${_dirLine(media.mediaDir)}',
+      'المستلم: ${_dirLine(media.incomingDir)}',
+    ];
+
+    final slot = videoSlots.isEmpty ? null : videoSlots.first;
+    if (slot == null) {
+      lines.add('العرض: مفيهوش جزء فيديو، بس فيه '
+          '${playback.videos.length} فيديو في القائمة');
+      for (final item in playback.videos.take(3)) {
+        lines.add(_fileLine(media.fileFor(item.file), item.file));
+      }
+    } else {
+      final shown = slot.file ?? '';
+      if (shown.isNotEmpty) {
+        lines.add(_fileLine(media.fileFor(shown), shown));
+      }
+      lines.add('الجزء: ${slot.spec.id} · ${slot.spec.files.length} ملف · '
+          'الملف رقم ${slot.index + 1}');
+      final video = slot.video;
+      if (video == null) {
+        lines.add(slot.missing
+            ? 'المشغل: مفتحش — الملف مش على الفلاشة'
+            : 'المشغل: مفتحش لحد دلوقتي');
+      } else {
+        final codec = video.codec.isEmpty ? 'الكودك مش معروف' : video.codec;
+        lines.add('المشغل: فتح · $codec · ${video.width ?? '?'}×'
+            '${video.height ?? '?'} · ${_clock(video.duration)} · '
+            'الموضع ${_clock(video.position)}');
+        final decoder = video.decoder.isEmpty ? 'مش معروف' : video.decoder;
+        final pixel = video.pixelFormat.isEmpty ? '' : ' · ${video.pixelFormat}';
+        lines.add('فك الترميز: $decoder$pixel');
+      }
+    }
+
+    final error = playback.lastPlayerError;
+    return VideoDiagnostic(
+      lines: lines,
+      errorLine: error == null
+          ? ''
+          : 'الخطأ: ${error.file} — ${error.reason}',
+    );
+  }
+
+  /// The panel's real size and refresh rate, as the system reports them.
+  String _displayLine(BuildContext context) {
+    final media = MediaQuery.maybeOf(context);
+    final size = media?.size ?? const Size(1920, 1080);
+    final ratio = media?.devicePixelRatio ?? 1;
+    final pixels =
+        '${(size.width * ratio).round()}×${(size.height * ratio).round()}';
+    var hertz = '';
+    try {
+      final rate = View.maybeOf(context)?.display.refreshRate;
+      if (rate != null && rate > 0) hertz = ' · ${rate.round()} هرتز';
+    } on Object {
+      hertz = '';
+    }
+    return '$pixels بكسل$hertz';
+  }
+
+  /// A folder the screen looks in, with its path, whether it is there and how
+  /// many files it holds. The path is isolated left to right so the slashes do
+  /// not jump to the wrong end of an Arabic line.
+  String _dirLine(Directory? dir) {
+    if (dir == null) return 'مفيش فلاشة — الشاشة مش لاقية مكان تخزين';
+    final path = '\u202A${dir.path}\u202C';
+    var exists = false;
+    var count = 0;
+    try {
+      exists = dir.existsSync();
+      if (exists) {
+        count = dir.listSync().whereType<File>().length;
+      }
+    } on Object {
+      return '$path — موجودة بس مش مقروءة';
+    }
+    return exists ? '$path — موجودة · $count ملف' : '$path — مش موجودة';
+  }
+
+  /// One video file: whether it is on the flash drive and how big it is.
+  String _fileLine(File file, String name) {
+    final path = '\u202A${file.path}\u202C';
+    try {
+      if (!file.existsSync()) return 'الملف: $name — ناقص ($path)';
+      final mb = (file.lengthSync() / (1024 * 1024)).toStringAsFixed(1);
+      return 'الملف: $name — موجود · $mb ميجا';
+    } on Object {
+      return 'الملف: $name — مش مقروء ($path)';
+    }
+  }
+
+  /// `m:ss` for a duration, so a photo shows how far the clip got.
+  String _clock(Duration value) {
+    final minutes = value.inMinutes;
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = widget.service;
@@ -161,9 +284,7 @@ class _ScreenPageState extends State<ScreenPage> {
             (item) => item.file == playback.currentVideo!.file,
           );
     final controller = playback.videoController;
-    final hasVideo = controller != null &&
-        controller.value.isInitialized &&
-        !playback.suspended;
+    final hasVideo = controller != null && !playback.suspended;
 
     final layout = manifest.effectiveLayout;
     final slotViews = <SlotView>[
@@ -189,10 +310,15 @@ class _ScreenPageState extends State<ScreenPage> {
     ];
     final slotSurfaces = <String, Widget>{
       for (final slot in playback.slots)
-        if (!playback.suspended &&
-            slot.video != null &&
-            slot.video!.value.isInitialized)
-          slot.spec.id: VideoPlayer(slot.video!),
+        if (!playback.suspended && slot.controller != null)
+          slot.spec.id: Video(
+            controller: slot.controller!,
+            fit: slot.spec.fit == SlotFit.cover
+                ? BoxFit.cover
+                : BoxFit.contain,
+            controls: NoVideoControls,
+            wakelock: false,
+          ),
     };
 
     final (problemTitle, problemFix) = _problem(service);
@@ -264,6 +390,7 @@ class _ScreenPageState extends State<ScreenPage> {
         managerConnected: service.managerConnected,
         lastCommand: service.lastCommand,
       ),
+      videoDiagnostic: _videoDiagnostic(service, playback, context),
       healthAlarm: buildAlarmLine(
         lastCommand: service.lastCommand,
         playerError: playback.lastPlayerError,
@@ -288,7 +415,14 @@ class _ScreenPageState extends State<ScreenPage> {
           onLongPress: _openKiosk,
           child: ReceptionScreen(
             view: view,
-            videoSurface: hasVideo ? VideoPlayer(controller) : null,
+            videoSurface: hasVideo
+                ? Video(
+                    controller: controller,
+                    fit: BoxFit.contain,
+                    controls: NoVideoControls,
+                    wakelock: false,
+                  )
+                : null,
             slotSurfaces: slotSurfaces,
             passwordField: TextField(
               controller: _password,

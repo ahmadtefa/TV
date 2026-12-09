@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
-import 'package:video_player/video_player.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 
 import 'slot_player.dart';
 
@@ -41,7 +41,7 @@ class PlaybackController extends ChangeNotifier {
     return null;
   }
 
-  VideoPlayerController? get videoController => firstVideoSlot?.video;
+  VideoController? get videoController => firstVideoSlot?.controller;
 
   int get imageWindowStart => 0;
 
@@ -91,10 +91,10 @@ class PlaybackController extends ChangeNotifier {
     if (slot == null) return 0;
     if (slot.spec.kind == SlotKind.video) {
       final video = slot.video;
-      if (video == null || !video.value.isInitialized) return 0;
-      final total = video.value.duration.inMilliseconds;
+      if (video == null) return 0;
+      final total = video.duration.inMilliseconds;
       if (total <= 0) return 0;
-      return (video.value.position.inMilliseconds / total).clamp(0.0, 1.0);
+      return (video.position.inMilliseconds / total).clamp(0.0, 1.0);
     }
     final total = slot.spec.intervalMs;
     if (total <= 0) return 0;

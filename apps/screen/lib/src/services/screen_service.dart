@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 import '../build_info.dart';
+import '../device_facts.dart';
 import '../health_line.dart';
 import 'call_log.dart';
 import 'device_channel.dart';
@@ -40,6 +41,9 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   bool _screenOn = true;
   Map<String, int> _clients = const {};
   RequestNote? _lastCommand;
+
+  /// The device lines the video diagnosis prints: Android, ABI, CPU, memory.
+  List<String> deviceLines = const [];
   String _bootError = '';
   bool _started = false;
   bool _ready = false;
@@ -130,6 +134,13 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   Future<void> start() async {
     if (_started) return;
     _started = true;
+
+    // The device lines the video diagnosis prints, read once at start.
+    try {
+      deviceLines = DeviceFacts.collect();
+    } on Object {
+      deviceLines = const ['الجهاز: مش معروف'];
+    }
 
     // Reading the saved settings comes first and on its own: everything else
     // needs them, and a failure here is the one thing that leaves the screen

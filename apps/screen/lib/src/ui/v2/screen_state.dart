@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+import 'video_diagnostic.dart';
 
 /// Everything the reception screen can show, as plain data, so the same
 /// widgets can be driven by the live service and by the golden tests.
@@ -114,6 +115,7 @@ class ScreenView {
     this.brokenReasons = const {},
     this.healthLine = '',
     this.healthAlarm = '',
+    this.videoDiagnostic,
   });
 
   final String storeName;
@@ -240,6 +242,10 @@ class ScreenView {
   /// gone wrong since the screen started.
   final String healthAlarm;
 
+  /// The video diagnosis, drawn over everything while the show has a video.
+  /// Null hides it, which is what every test and the golden states use.
+  final VideoDiagnostic? videoDiagnostic;
+
   /// One line per storage volume, printed in the diagnostics panel behind the
   /// kiosk window.
   final List<String> diagnostics;
@@ -288,6 +294,7 @@ class ScreenView {
     Map<String, String>? brokenReasons,
     String? healthLine,
     String? healthAlarm,
+    VideoDiagnostic? videoDiagnostic,
     String? storeName,
     String? brandLogoPath,
     bool? headerVisible,
@@ -358,6 +365,7 @@ class ScreenView {
         brokenReasons: brokenReasons ?? this.brokenReasons,
         healthLine: healthLine ?? this.healthLine,
         healthAlarm: healthAlarm ?? this.healthAlarm,
+        videoDiagnostic: videoDiagnostic ?? this.videoDiagnostic,
       );
 
   static const List<ProductCard> demoProducts = [

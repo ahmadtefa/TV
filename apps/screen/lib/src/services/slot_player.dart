@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
-import 'package:video_player/video_player.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+
+import 'video_engine.dart';
 
 /// One part of the screen playing its own files on its own clock.
 ///
@@ -31,7 +33,8 @@ class SlotPlayer extends ChangeNotifier {
   int _index = 0;
   DateTime? _startedAt;
   Timer? _imageTimer;
-  VideoPlayerController? _video;
+  EngineVideo? _video;
+  final List<StreamSubscription<Object?>> _subscriptions = [];
   bool _disposed = false;
   final Set<String> _skipped = {};
 
@@ -56,7 +59,11 @@ class SlotPlayer extends ChangeNotifier {
 
   int get index => _index;
   DateTime? get startedAt => _startedAt;
-  VideoPlayerController? get video => _video;
+  /// The engine's video output for this part, for the widget that draws it.
+  VideoController? get controller => _video?.controller;
+
+  /// The video open in this part, or null when it shows a picture.
+  EngineVideo? get video => _video;
   bool get isEmpty => spec.files.isEmpty;
 
   /// True when the file this part should be showing is not on the flash drive.
@@ -79,8 +86,8 @@ class SlotPlayer extends ChangeNotifier {
   /// How far the current item got, in milliseconds.
   int get positionMs {
     final video = _video;
-    if (video != null && video.value.isInitialized) {
-      return video.value.position.inMilliseconds;
+    if (video != null) {
+      return video.position.inMilliseconds;
     }
     final at = _startedAt;
     if (at == null) return 0;
@@ -97,7 +104,7 @@ class SlotPlayer extends ChangeNotifier {
   Future<void> pause() async {
     _imageTimer?.cancel();
     _imageTimer = null;
-    await _video?.pause();
+    await _video?.player.pause();
   }
 
   /// Carries on from where it stopped.
@@ -105,7 +112,7 @@ class SlotPlayer extends ChangeNotifier {
     if (_disposed) return;
     final video = _video;
     if (video != null) {
-      await video.play();
+      await video.player.play();
       _startedAt = DateTime.now();
       return;
     }
@@ -122,7 +129,7 @@ class SlotPlayer extends ChangeNotifier {
     // manager is told which file is missing and the rest of the screen is
     // unaffected.
     if (!fileFor(name).existsSync()) {
-      await _disposeVideo();
+      await _closeVideo();
       if (_disposed) return;
       _missing = true;
       _startedAt = DateTime.now();
@@ -137,7 +144,7 @@ class SlotPlayer extends ChangeNotifier {
       // showing the old clip until the new one is ready (see [_openVideo]).
       await _openVideo(name);
     } else {
-      await _disposeVideo();
+      await _closeVideo();
       if (_disposed) return;
       _startCurrentImageTimer();
     }
@@ -152,72 +159,78 @@ class SlotPlayer extends ChangeNotifier {
 
   Future<void> _openVideo(String name) async {
     final file = fileFor(name);
-    // The old clip stops listening before the new one is prepared, so its end
-    // cannot start a second advance while the new one is still opening.
-    final old = _video;
-    if (old != null) old.removeListener(_onVideoTick);
-    final next = VideoPlayerController.file(file);
+    await _closeVideo();
+    if (_disposed) return;
+    EngineVideo next;
     try {
-      await next.initialize();
-      if (_disposed) {
-        await next.dispose();
-        return;
-      }
-      await next.setLooping(spec.play == SlotMode.repeat);
-      await next.play();
+      next = await EngineVideo.open(
+        file.path,
+        name,
+        loop: spec.play == SlotMode.repeat,
+      );
     } on Object catch (error) {
       final reason = describePlayerError(error);
       debugPrint('video $name failed: $reason');
-      await next.dispose();
       _skipBroken(name, reason);
       return;
     }
-    // Ready: only now does it replace the clip on screen, and only now is the
-    // old decoder closed. One video decoder runs at a time on the box.
+    if (_disposed) {
+      await next.dispose();
+      return;
+    }
     _video = next;
-    // A clip that ends is the slot's own cue to move on. The watchdog covers
-    // a player that never reports the end (a share that went away, a file
-    // the decoder gave up on).
-    next.addListener(_onVideoTick);
-    // A decoder that opens the file and then never shows a frame throws
-    // nothing. Eight seconds after play, a clip that was asked to play and has
-    // not moved is written down, so the screen says so instead of staying
-    // black without a word.
+    // mpv reports what went wrong on its own stream: the text is kept whole
+    // for the line on the screen, and a clip that never produced a picture is
+    // dropped by the stall timer below.
+    _subscriptions.add(next.errors.listen((message) {
+      if (!identical(_video, next)) return;
+      final text = message.trim();
+      _noteError(name, text.isEmpty ? 'mpv: خطأ من غير نص' : text);
+    }));
+    _subscriptions.add(next.completed.listen((done) {
+      if (!done || !identical(_video, next)) return;
+      if (spec.play == SlotMode.repeat) return;
+      _advance();
+    }));
+    // A clip that opens and never draws a frame throws nothing. Eight seconds
+    // after play, a clip that has not moved is written down, so the screen says
+    // so instead of staying black without a word.
     _stallTimer?.cancel();
     _stallTimer = Timer(const Duration(seconds: 8), () {
       if (_disposed || !identical(_video, next)) return;
-      final value = next.value;
-      if (value.isInitialized &&
-          value.isPlaying &&
-          value.position == Duration.zero &&
-          !value.isCompleted) {
-        _noteError(name, 'الفيديو اتفتح بس مفيش عرض بعد 8 ثواني (الصورة واقفة)');
+      if (next.position == Duration.zero && !next.finished) {
+        _noteError(name, 'المشغّل فتح الملف بس ماعرضش ولا فريم بعد 8 ثواني');
       }
     });
+    // A clip that ends is the slot's own cue to move on. The watchdog covers a
+    // player that never reports the end.
     _videoWatchdog?.cancel();
-    _videoWatchdog = Timer(
-      next.value.duration + const Duration(seconds: 5),
-      _advance,
-    );
-    if (old != null && !identical(old, next)) unawaited(old.dispose());
+    if (spec.play != SlotMode.repeat) {
+      final length = next.duration;
+      _videoWatchdog = Timer(
+        (length == Duration.zero ? const Duration(seconds: 60) : length) +
+            const Duration(seconds: 5),
+        _advance,
+      );
+    }
+    onNeedsRedraw?.call();
+    notifyListeners();
+  }
+
+  Future<void> _closeVideo() async {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+    final video = _video;
+    _video = null;
+    if (video == null) return;
+    await video.dispose();
   }
 
   Timer? _videoWatchdog;
-
-  void _onVideoTick() {
-    final video = _video;
-    if (video == null || !video.value.isInitialized) return;
-    if (video.value.isCompleted || video.value.hasError) {
-      if (video.value.hasError) {
-        _skipBroken(
-          file ?? '',
-          video.value.errorDescription ?? 'خطأ في المشغّل وقت التشغيل',
-        );
-        return;
-      }
-      _advance();
-    }
-  }
 
   void _advance() {
     if (_disposed) return;
@@ -250,16 +263,6 @@ class SlotPlayer extends ChangeNotifier {
     _advance();
   }
 
-  Future<void> _disposeVideo() async {
-    _videoWatchdog?.cancel();
-    _videoWatchdog = null;
-    final video = _video;
-    _video = null;
-    if (video == null) return;
-    video.removeListener(_onVideoTick);
-    await video.dispose();
-  }
-
   /// What the manager sees in `nowPlaying`.
   SlotNowPlaying nowPlaying() => SlotNowPlaying(
         slotId: spec.id,
@@ -277,12 +280,13 @@ class SlotPlayer extends ChangeNotifier {
     _stallTimer?.cancel();
     _imageTimer?.cancel();
     _videoWatchdog?.cancel();
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _subscriptions.clear();
     final video = _video;
     _video = null;
-    if (video != null) {
-      video.removeListener(_onVideoTick);
-      unawaited(video.dispose());
-    }
+    if (video != null) unawaited(video.dispose());
     super.dispose();
   }
 }

@@ -1,7 +1,7 @@
 name: kayan_screen
 description: شاشة الريسبشن — تطبيق أندرويد كشك يعرض صور وفيديو منتجات كيان.
 publish_to: 'none'
-version: 0.1.0+7202
+version: 0.1.0+7203
 
 environment:
   sdk: ^3.6.0
@@ -12,10 +12,12 @@ dependencies:
   material_ui: ^1.12.0
   kayan_tv_protocol:
     path: ../../packages/kayan_tv_protocol
-  video_player: ^2.9.0
   path_provider: ^2.1.0
   shared_preferences: ^2.3.0
   flutter_webrtc: ^1.7.0
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_android_video: ^1.3.8
 
 dev_dependencies:
   flutter_test:

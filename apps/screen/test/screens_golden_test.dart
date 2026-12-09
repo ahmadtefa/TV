@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kayan_screen/src/ui/v2/reception_screen.dart';
 import 'package:kayan_screen/src/ui/v2/screen_state.dart';
+import 'package:kayan_screen/src/ui/v2/video_diagnostic.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 /// Renders the twelve reception-screen states from spec 709 v2.3 (section 9)
@@ -264,7 +265,7 @@ void main() {
     '52-call-with-health': both.copyWith(
       callActive: true,
       callFrom: 'أحمد',
-      healthLine: 'نسخة 8202 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+      healthLine: 'نسخة 8203 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
     ),
     '05-offline': both.copyWith(online: false),
     '06-first-run-empty': both.copyWith(empty: true, products: [], videos: []),
@@ -392,16 +393,35 @@ void main() {
     ),
     // السطر اللي تحت الصورة: النسخة، وصلة المدير، وآخر أمر وصل امتى وبأي رد.
     '49-health-strip': both.copyWith(
-      healthLine: 'نسخة 8202 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+      healthLine: 'نسخة 8203 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
     ),
     // نفس السطر لما يكون فيه فشل: الأمر اترفض، والخطأ في الفيديو.
     '50-health-alarm': both.copyWith(
-      healthLine: 'نسخة 8202 • المدير: غير متصل • آخر أمر: رفع ملف 12:04:02 (422)',
+      healthLine: 'نسخة 8203 • المدير: غير متصل • آخر أمر: رفع ملف 12:04:02 (422)',
       healthAlarm: 'مرفوض: الفيديو بصيغة HEVC مش مدعومة على الشاشة دي',
+    ),
+    // تشخيص الفيديو: كل حاجة الشاشة عارفاها عن الفيديو على وشها.
+    '53-video-diagnostic': both.copyWith(
+      videoDiagnostic: const VideoDiagnostic(
+        lines: [
+          'المحرك: libmpv (media_kit 1.2.6) — فك الترميز: سوفتوير (hwdec=no)',
+          'النسخة: 8203 — نسخة تشخيصية',
+          'الجهاز: Android 9 · armeabi-v7a · 4 أنوية',
+          'المعالج: ARMv7 Processor rev 4 (v7l)',
+          'الذاكرة: 1024 ميجا',
+          'الشاشة: 1920×1080 بكسل · 60 هرتز',
+          'مكان المحتوى: /storage/1A2B-3C4D/KayanTV/media — موجودة · 2 ملف',
+          'المستلم: /storage/1A2B-3C4D/KayanTV/incoming — موجودة · 0 ملف',
+          'الملف: promo-1.mp4 — موجود · 15.7 ميجا',
+          'الجزء: slot-video · 1 ملف · الملف رقم 1',
+          'المشغل: فتح · h264 · 1920×1080 · 0:12 · الموضع 0:03',
+          'فك الترميز: lavc h264 · yuv420p',
+        ],
+      ),
     ),
     // مشكلة في الفيديو: الخطأ بياخد سطره الأحمر لوحده.
     '51-health-video-error': both.copyWith(
-      healthLine: 'نسخة 8202 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+      healthLine: 'نسخة 8203 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
       healthAlarm: 'خطأ فيديو: promo-1.mp4 — '
           'الفيديو اتفتح بس مفيش عرض بعد 8 ثواني (الصورة واقفة)',
     ),

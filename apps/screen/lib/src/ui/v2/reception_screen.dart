@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../services/slot_player.dart' show shortPlayerError;
 import 'design.dart';
 import 'screen_state.dart';
+import 'video_diagnostic.dart';
 import 'media_image.dart';
 import 'slots_panel.dart';
 
@@ -108,6 +109,10 @@ class ReceptionScreen extends StatelessWidget {
                     ),
                   if (showTicker && view.tickerFloating)
                     Positioned.fill(child: _floatingTicker(view)),
+                  // The video diagnosis sits over everything: it is what the
+                  // screen is being asked about, and it must be photographable.
+                  if (view.videoDiagnostic != null)
+                    VideoDiagnosticPanel(diagnostic: view.videoDiagnostic!),
                   if (view.showDiagnostics)
                     _DiagnosticsWindow(
                       frameLine: view.frameLine,
