@@ -99,6 +99,7 @@ class ScreenView {
     this.waiting = false,
     this.empty = false,
     this.kioskExit = false,
+    this.showDiagnostics = false,
     this.kioskError = false,
     this.storageNote = '',
     this.frameLine = '',
@@ -192,6 +193,9 @@ class ScreenView {
   final bool waiting;
   final bool empty;
   final bool kioskExit;
+
+  /// The diagnostics panel the manager asked to show, open for a while.
+  final bool showDiagnostics;
   final bool kioskError;
 
   /// A quiet line in the status bar, such as the screen running on its own
@@ -254,6 +258,7 @@ class ScreenView {
     bool? waiting,
     bool? empty,
     bool? kioskExit,
+    bool? showDiagnostics,
     bool? kioskError,
     String? storageNote,
     String? frameLine,
@@ -320,6 +325,7 @@ class ScreenView {
         waiting: waiting ?? this.waiting,
         empty: empty ?? this.empty,
         kioskExit: kioskExit ?? this.kioskExit,
+        showDiagnostics: showDiagnostics ?? this.showDiagnostics,
         kioskError: kioskError ?? this.kioskError,
         storageNote: storageNote ?? this.storageNote,
         frameLine: frameLine ?? this.frameLine,
@@ -416,6 +422,7 @@ class ScreenView {
   static const String brokenTitle = 'ملفات مش بتشتغل على الشاشة';
   static const String diagnosticsTitle = 'أماكن التخزين اللي الشاشة شايفاها';
   static const String frameTitle = 'حركة الشاشة';
+  static const String diagnosticsPanelTitle = 'تشخيص الشاشة';
   static const String networkTitle = 'الاتصال والشبكة';
 
   static const String kioskErrorTitle = 'المشكلة: كلمة المرور غير صحيحة.';

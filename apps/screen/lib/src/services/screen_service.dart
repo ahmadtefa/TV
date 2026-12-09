@@ -102,7 +102,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
       else
         'وصل طلبات بحث: ${beacon.probeCount} — آخر واحد من '
             '${beacon.lastProbeFrom} في ${_clock(probeAt)}',
-      if (beacon.lastError.isNotEmpty) 'آخر خطأ في الإرسال: ${beacon.lastError}',
+      if (beacon.lastError.isNotEmpty)
+        'آخر خطأ في الإرسال: ${beacon.lastError}',
     ];
   }
 
@@ -132,7 +133,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
       _settings = await SettingsStore.load();
       _pin = _settings.pin;
     } on Object catch (error) {
-      _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0642\u0631\u0623 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0634\u0627\u0634\u0629: $error';
+      _bootError =
+          '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0642\u0631\u0623 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0634\u0627\u0634\u0629: $error';
       _ready = true;
       notifyListeners();
       return;
@@ -152,7 +154,10 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     try {
       await _bringUp();
     } on Object catch (error) {
-      if (_bootError.isEmpty) _bootError = '\u0627\u0644\u0634\u0627\u0634\u0629 \u0628\u062f\u0623\u062a \u0646\u0627\u0642\u0635\u0629: $error';
+      if (_bootError.isEmpty) {
+        _bootError =
+            '\u0627\u0644\u0634\u0627\u0634\u0629 \u0628\u062f\u0623\u062a \u0646\u0627\u0642\u0635\u0629: $error';
+      }
     }
     notifyListeners();
   }
@@ -161,7 +166,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     try {
       await media.refresh();
     } on Object catch (error) {
-      _bootError = '\u0645\u0634\u0643\u0644\u0629 \u0641\u064a \u0627\u0644\u0641\u0644\u0627\u0634\u0629: $error';
+      _bootError =
+          '\u0645\u0634\u0643\u0644\u0629 \u0641\u064a \u0627\u0644\u0641\u0644\u0627\u0634\u0629: $error';
     }
 
     final saved = _settings.manifest;
@@ -169,14 +175,16 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
       try {
         await playback.applyManifest(saved);
       } on Object catch (error) {
-        _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0634\u063a\u0644 \u0622\u062e\u0631 \u0639\u0631\u0636: $error';
+        _bootError =
+            '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0634\u063a\u0644 \u0622\u062e\u0631 \u0639\u0631\u0636: $error';
       }
     }
 
     try {
       _localIp = await _findLocalIp();
     } on Object catch (error) {
-      _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0639\u0631\u0641 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0634\u0627\u0634\u0629: $error';
+      _bootError =
+          '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0639\u0631\u0641 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0634\u0627\u0634\u0629: $error';
     }
     final server = KayanScreenServer(
       delegate: this,
@@ -189,7 +197,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     try {
       await server.start();
     } on Object catch (error) {
-      _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0646\u0641\u0630 $kDefaultHttpPort: $error';
+      _bootError =
+          '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0646\u0641\u0630 $kDefaultHttpPort: $error';
     }
     _server = server;
 
@@ -203,13 +212,16 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         },
       );
     } on Object catch (error) {
-      _bootError = '\u0645\u0634 \u0643\u0644\u0645\u0629 \u0641\u064a \u0627\u0644\u0625\u0634\u0627\u0631\u0629: $error';
+      _bootError =
+          '\u0645\u0634 \u0643\u0644\u0645\u0629 \u0641\u064a \u0627\u0644\u0625\u0634\u0627\u0631\u0629: $error';
     }
 
     frames.start();
-    _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) => _publishStatus());
+    _statusTimer =
+        Timer.periodic(const Duration(seconds: 2), (_) => _publishStatus());
     _usbTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkUsb());
-    _powerTimer = Timer.periodic(const Duration(seconds: 30), (_) => _applyPowerSchedule());
+    _powerTimer = Timer.periodic(
+        const Duration(seconds: 30), (_) => _applyPowerSchedule());
 
     try {
       await _device.setScreenOn(true);
@@ -218,7 +230,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
       _kioskActive = true;
     } on Object catch (error) {
       if (_bootError.isEmpty) {
-        _bootError = '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0636\u0628\u0637 \u0634\u0627\u0634\u0629 \u0627\u0644\u062c\u0647\u0627\u0632: $error';
+        _bootError =
+            '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0636\u0628\u0637 \u0634\u0627\u0634\u0629 \u0627\u0644\u062c\u0647\u0627\u0632: $error';
       }
     }
   }
@@ -277,7 +290,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
       }
       return;
     }
-    final shouldBeOn = ClockTime.now().isWithin(schedule.onTime, schedule.offTime);
+    final shouldBeOn =
+        ClockTime.now().isWithin(schedule.onTime, schedule.offTime);
     if (shouldBeOn != _screenOn) {
       _screenOn = shouldBeOn;
       await _device.setScreenOn(shouldBeOn);
@@ -496,6 +510,43 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     }
   }
 
+  /// The screen's numbers, for the manager program.
+  @override
+  Map<String, Object?> diagnostics() => {
+        'frames': frames.line,
+        'fps': double.parse(frames.fps.toStringAsFixed(1)),
+        'jankyFrames': frames.janky,
+        'worstFrameMs': double.parse(frames.worstMs.toStringAsFixed(1)),
+        'memoryMb': frames.memoryMb,
+        'storage': media.diagnostics,
+        'contentPath': media.root ?? '',
+        'usbPresent': media.usbPresent,
+        'freeBytes': media.freeBytes,
+        'totalBytes': media.totalBytes,
+        'nowTitle': status.nowTitle,
+        'nowPlaying': [
+          for (final slot in playback.slots) slot.nowPlaying().toJson()
+        ],
+      };
+
+  bool _diagnosticsOpen = false;
+  Timer? _diagnosticsTimer;
+
+  /// True while the diagnostics panel is on the screen.
+  bool get diagnosticsOpen => _diagnosticsOpen;
+
+  /// Shows the diagnostics panel on the screen for [seconds], then closes it.
+  @override
+  void showDiagnostics(int seconds) {
+    _diagnosticsOpen = true;
+    _diagnosticsTimer?.cancel();
+    _diagnosticsTimer = Timer(Duration(seconds: seconds), () {
+      _diagnosticsOpen = false;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
   @override
   Future<String> unpair() async {
     await _settings.clearTokens();
@@ -542,8 +593,8 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         usbPresent: media.usbPresent,
         usbFreeBytes: media.freeBytes,
         usbTotalBytes: media.totalBytes,
-        playing:
-            !playback.suspended && (playback.images.isNotEmpty || playback.videos.isNotEmpty),
+        playing: !playback.suspended &&
+            (playback.images.isNotEmpty || playback.videos.isNotEmpty),
         paused: playback.suspended,
         nowTitle: playback.nowTitle,
         nowKind: playback.nowKind,
@@ -582,6 +633,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   @override
   void dispose() {
     frames.stop();
+    _diagnosticsTimer?.cancel();
     _statusTimer?.cancel();
     _powerTimer?.cancel();
     _usbTimer?.cancel();

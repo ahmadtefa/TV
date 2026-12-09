@@ -21,6 +21,14 @@ abstract class ScreenServerDelegate {
   /// code shows on the screen again. Returns the new PIN.
   Future<String> unpair();
 
+  /// The screen's own numbers: frames a second, dropped frames, memory and
+  /// where the content is stored. Read by the manager so a slow screen can be
+  /// measured from the laptop without touching the television.
+  Map<String, Object?> diagnostics();
+
+  /// Shows the diagnostics panel on the screen itself for [seconds].
+  void showDiagnostics(int seconds);
+
   /// Stores one uploaded file on the flash drive.
   Future<void> receiveUpload(String file, Stream<List<int>> data);
 
@@ -186,6 +194,12 @@ class KayanScreenServer {
       // paired as manager), so it is handled before the generic token gate.
       if (request.method == 'POST' && path == '/api/v1/pair/reset') {
         return await _handlePairReset(request);
+      }
+      if (request.method == 'GET' && path == '/api/v1/diagnostics') {
+        return await _handleDiagnostics(request);
+      }
+      if (request.method == 'POST' && path == '/api/v1/diagnostics/show') {
+        return await _handleDiagnosticsShow(request);
       }
       if (request.method == 'POST' && path == '/api/v1/kiosk/password') {
         return await _handleKioskPassword(request);
@@ -402,6 +416,44 @@ class KayanScreenServer {
       'pin': fresh,
       'message': 'اتلغى الربط. الشاشة بتعرض كود جديد دلوقتي.',
     });
+  }
+
+  /// The screen's numbers, for the manager's diagnostics view.
+  Future<void> _handleDiagnostics(HttpRequest request) async {
+    if (!_authorized(request, allowQueryToken: true)) {
+      return await _json(request, 401, {
+        'error': 'محتاج ربط بالشاشة الأول (PIN)',
+        'fix': 'اربط برنامج المدير بالشاشة بكود الربط ثم أعد المحاولة.',
+      });
+    }
+    _noteSeen(request);
+    return await _json(request, 200, {
+      'screen': delegate.device.toJson(),
+      'diagnostics': delegate.diagnostics(),
+    });
+  }
+
+  /// Shows the same panel on the screen, so whoever stands in front of the
+  /// television sees it without pressing anything.
+  Future<void> _handleDiagnosticsShow(HttpRequest request) async {
+    if (!_authorized(request, allowQueryToken: true)) {
+      return await _json(request, 401, {
+        'error': 'محتاج ربط بالشاشة الأول (PIN)',
+        'fix': 'اربط برنامج المدير بالشاشة بكود الربط ثم أعد المحاولة.',
+      });
+    }
+    if (_clientKind(request) != 'manager') {
+      return await _json(request, 403, {
+        'error': 'عرض التشخيص من برنامج المدير بس',
+        'fix': 'استخدم توكن برنامج المدير (client: "manager").',
+      });
+    }
+    _noteSeen(request);
+    final body = await _readJson(request);
+    final raw = body['seconds'];
+    final seconds = raw is num ? raw.toInt().clamp(5, 600) : 60;
+    delegate.showDiagnostics(seconds);
+    return await _json(request, 200, {'ok': true, 'seconds': seconds});
   }
 
   Future<void> _handleKioskPassword(HttpRequest request) async {

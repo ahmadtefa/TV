@@ -128,10 +128,16 @@ void main() {
         ),
       ];
       final lines = MediaStore.diagnosticsFor(volumes, '/storage/1A2B-3C4D/KayanTV');
-      expect(lines.first, 'مكان المحتوى الحالي: /storage/1A2B-3C4D/KayanTV');
-      expect(lines[1], 'ذاكرة الجهاز emulated — /storage/emulated/0 — قابلة للكتابة');
-      expect(lines[2], 'فلاشة 1A2B-3C4D — /storage/1A2B-3C4D — قابلة للكتابة');
-      expect(lines[3], 'فلاشة 9Z9Z-9Z9Z — /storage/9Z9Z-9Z9Z — مش قابلة للكتابة');
+      // A path is wrapped in left-to-right marks so its leading slash stays at
+      // the front inside an Arabic line.
+      String ltr(String value) => '\u202A$value\u202C';
+      expect(lines.first, 'مكان المحتوى الحالي: ${ltr('/storage/1A2B-3C4D/KayanTV')}');
+      expect(lines[1],
+          'ذاكرة الجهاز ${ltr('emulated')} — ${ltr('/storage/emulated/0')} — قابلة للكتابة');
+      expect(lines[2],
+          'فلاشة ${ltr('1A2B-3C4D')} — ${ltr('/storage/1A2B-3C4D')} — قابلة للكتابة');
+      expect(lines[3],
+          'فلاشة ${ltr('9Z9Z-9Z9Z')} — ${ltr('/storage/9Z9Z-9Z9Z')} — مش قابلة للكتابة');
     });
 
     test('says so when the screen sees no storage at all', () {

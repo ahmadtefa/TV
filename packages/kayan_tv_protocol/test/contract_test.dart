@@ -43,6 +43,18 @@ class _FakeScreen implements ScreenServerDelegate {
       );
 
   @override
+  Map<String, Object?> diagnostics() => {
+        'frames': 'إطارات: 60/ث',
+        'memoryMb': 120,
+        'storage': const <String>['مكان المحتوى الحالي: /storage/1A2B-3C4D/KayanTV'],
+      };
+
+  int diagnosticsShows = 0;
+
+  @override
+  void showDiagnostics(int seconds) => diagnosticsShows++;
+
+  @override
   Future<String> unpair() async => '654321';
 
   @override

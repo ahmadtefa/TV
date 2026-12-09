@@ -78,9 +78,11 @@ class ReceptionScreen extends StatelessWidget {
                     child: _body(),
                   ),
                   if (view.callActive) _CallOverlay(title: view.callTitle),
-                  if (view.receiving) _ReceivingOverlay(progress: view.receiveProgress),
+                  if (view.receiving)
+                    _ReceivingOverlay(progress: view.receiveProgress),
                   if (view.hasProblem)
-                    _ProblemOverlay(title: view.problemTitle, fix: view.problemFix),
+                    _ProblemOverlay(
+                        title: view.problemTitle, fix: view.problemFix),
                   if (view.showDiagnosticsPeek && !view.headerVisible)
                     Positioned(
                       left: 0,
@@ -95,6 +97,15 @@ class ReceptionScreen extends StatelessWidget {
                     ),
                   if (showTicker && view.tickerFloating)
                     Positioned.fill(child: _floatingTicker(view)),
+                  if (view.showDiagnostics)
+                    _DiagnosticsWindow(
+                      frameLine: view.frameLine,
+                      diagnostics: view.diagnostics,
+                      volumeSummary: view.volumeSummary,
+                      storageNote: view.storageNote,
+                      address: view.ipLine,
+                      pin: view.pin,
+                    ),
                   if (view.kioskExit)
                     _KioskExitWindow(
                       passwordField: passwordField,
@@ -615,7 +626,8 @@ class _NextList extends StatelessWidget {
                       height: 72,
                       decoration: BoxDecoration(
                         color: const Color(0xFF1A1A1A),
-                        borderRadius: const BorderRadius.all(Radius.circular(8)),
+                        borderRadius:
+                            const BorderRadius.all(Radius.circular(8)),
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -738,9 +750,8 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
         .floorToDouble();
     return Container(
       height: height,
-      color: widget.transparent
-          ? null
-          : KayanDesign.colorFrom(widget.background),
+      color:
+          widget.transparent ? null : KayanDesign.colorFrom(widget.background),
       padding: EdgeInsets.symmetric(
         horizontal: widget.transparent ? 16 : KayanDesign.sideMargin,
       ),
@@ -785,7 +796,10 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                       // longer than the line itself. The phase starts the line
                       // fully inside, so the strip is never blank on the first
                       // frame after a change.
-                      final phase = (widget.leftToRight ? textWidth : constraints.maxWidth) / travel;
+                      final phase = (widget.leftToRight
+                              ? textWidth
+                              : constraints.maxWidth) /
+                          travel;
                       final progress = (_controller.value + phase) % 1.0;
                       final offset = widget.leftToRight
                           ? -textWidth + progress * travel
@@ -1021,7 +1035,8 @@ class _EmptyContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        Text(ScreenView.emptyHint, style: KayanDesign.body, textAlign: TextAlign.center),
+        Text(ScreenView.emptyHint,
+            style: KayanDesign.body, textAlign: TextAlign.center),
       ],
     );
   }
@@ -1037,7 +1052,73 @@ class _EmptyPanel extends StatelessWidget {
   Widget build(BuildContext context) => _PanelFrame(
         title: title,
         child: Center(
-          child: Text(line, style: KayanDesign.body, textAlign: TextAlign.center),
+          child:
+              Text(line, style: KayanDesign.body, textAlign: TextAlign.center),
+        ),
+      );
+}
+
+/// The panel the manager opens from the laptop: the same numbers as the kiosk
+/// window, with nothing to type. It closes on its own after the time the
+/// manager asked for.
+class _DiagnosticsWindow extends StatelessWidget {
+  const _DiagnosticsWindow({
+    required this.frameLine,
+    required this.diagnostics,
+    this.volumeSummary = '',
+    this.storageNote = '',
+    this.address = '',
+    this.pin = '',
+  });
+
+  final String frameLine;
+  final List<String> diagnostics;
+  final String volumeSummary;
+  final String storageNote;
+  final String address;
+  final String pin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0x99000000),
+        alignment: Alignment.center,
+        child: Container(
+          width: 900,
+          decoration: KayanDesign.card,
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(ScreenView.diagnosticsPanelTitle,
+                  style: KayanDesign.style(34, weight: 700)),
+              const SizedBox(height: 16),
+              Text(frameLine, style: KayanDesign.body),
+              if (storageNote.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(storageNote, style: KayanDesign.body),
+              ],
+              if (volumeSummary.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(volumeSummary, style: KayanDesign.body),
+              ],
+              const SizedBox(height: 14),
+              for (final line in diagnostics)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    line,
+                    style: KayanDesign.style(21, color: KayanDesign.secondary),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                '${ScreenView.pairingTitle}: ${pin.isEmpty ? '—' : pin} · '
+                '${ScreenView.addressLabel}: $address',
+                style: KayanDesign.style(21, color: KayanDesign.secondary),
+              ),
+            ],
+          ),
         ),
       );
 }
@@ -1333,7 +1414,6 @@ class _DialogButton extends StatelessWidget {
         ),
       );
 }
-
 
 class _ProgressBar extends StatelessWidget {
   const _ProgressBar({this.value, this.width});

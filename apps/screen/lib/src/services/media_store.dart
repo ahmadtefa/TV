@@ -48,7 +48,7 @@ class MediaStore extends ChangeNotifier {
   /// to. A drive that is mounted read-only says so here instead of failing
   /// silently.
   static List<String> diagnosticsFor(List<StorageVolume> volumes, String? root) {
-    final lines = <String>['مكان المحتوى الحالي: ${root ?? '—'}'];
+    final lines = <String>['مكان المحتوى الحالي: ${_ltr(root ?? '—')}'];
     if (volumes.isEmpty) {
       lines.add('الشاشة مش شايفة أي مكان تخزين.');
       return lines;
@@ -57,10 +57,14 @@ class MediaStore extends ChangeNotifier {
       final kind = volume.removable ? 'فلاشة' : 'ذاكرة الجهاز';
       final access = volume.writable ? 'قابلة للكتابة' : 'مش قابلة للكتابة';
       final label = volume.label.isEmpty ? volume.uuid : volume.label;
-      lines.add('$kind $label — ${volume.displayPath} — $access');
+      lines.add('$kind ${_ltr(label)} — ${_ltr(volume.displayPath)} — $access');
     }
     return lines;
   }
+
+  /// A path is written left to right even inside an Arabic line, or the
+  /// leading slash jumps to the wrong end of it.
+  static String _ltr(String value) => '\u202A$value\u202C';
 
   /// A short line for the status bar: how many places the screen can see.
   String get volumeSummary =>

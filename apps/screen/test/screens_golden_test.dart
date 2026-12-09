@@ -216,6 +216,16 @@ void main() {
     ),
     // A screen that has never been paired: the empty content plus the code and
     // the address at the bottom, which is what the reception sees on day one.
+    // The panel the manager opens from the laptop, with the screen's numbers.
+    '46-diagnostics-panel': both.copyWith(
+      showDiagnostics: true,
+      frameLine: 'إطارات: 58/ث — 3 ساقطة آخر دقيقة — أسوأ فريم 41 مللي — ذاكرة: 212 ميجا',
+      diagnostics: const [
+        'مكان المحتوى الحالي: \u202A/storage/1A2B-3C4D/Android/data/com.kayan.kayan_screen/files/KayanTV\u202C',
+        'فلاشة 1A2B-3C4D — \u202A/storage/1A2B-3C4D\u202C — قابلة للكتابة',
+        'ذاكرة الجهاز emulated — \u202A/storage/emulated/0\u202C — قابلة للكتابة',
+      ],
+    ),
     '45-first-run-unpaired': both.copyWith(
       empty: true,
       products: const [],

@@ -431,6 +431,22 @@ POST /api/v1/kiosk/password   Authorization: Bearer <توكن المدير>
 - الكلمة بتتخزن على الشاشة محلياً وبيفضل بعد قطع الكهرباء، والافتراضي `2468`.
 - كل كلمة سر قديمة بتتوقف عن الشغل بمجرد نجاح الطلب.
 
+### تشخيص الشاشة
+
+```
+GET  /api/v1/diagnostics          Authorization: Bearer <توكن>
+POST /api/v1/diagnostics/show     Authorization: Bearer <توكن المدير>
+{"seconds": 60}
+```
+
+- `GET` بيرجّع `{"screen": {...}, "diagnostics": {...}}`: `frames` (سطر مقروء)،
+  `fps`، `jankyFrames`، `worstFrameMs`، `memoryMb`، `storage` (سطر لكل مكان
+  تخزين)، `contentPath`، `usbPresent`، `freeBytes`، `totalBytes`، `nowTitle`،
+  `nowPlaying`. الأرقام مقروءة من الجهاز نفسه وقت الطلب.
+- `POST …/show` بيعرض نفس الأرقام على شاشة التلفزيون لمدة `seconds` (من 5 لـ600،
+  الافتراضي 60)، وبيقفل لوحده. من توكن برنامج العرض بيرجع `403`.
+- كل الأرقام دي بتتقرا من برنامج المدير على اللابتوب من غير ما حد يلمس التلفزيون.
+
 ### إلغاء الربط وتجديد الكود
 
 ```

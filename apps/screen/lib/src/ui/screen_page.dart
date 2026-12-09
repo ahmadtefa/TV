@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
@@ -31,6 +32,8 @@ class _ScreenPageState extends State<ScreenPage> {
   bool _kioskError = false;
   bool _peek = false;
   Timer? _peekTimer;
+  int _okPresses = 0;
+  DateTime? _okWindow;
 
   @override
   void initState() {
@@ -73,6 +76,35 @@ class _ScreenPageState extends State<ScreenPage> {
     _peekTimer = Timer(const Duration(seconds: 10), () {
       if (mounted) setState(() => _peek = false);
     });
+  }
+
+  /// A television remote has no touch screen: the OK button is a key press.
+  /// Five presses inside three seconds open the same kiosk window a long press
+  /// opens with a finger or a mouse, so the code, the address and the numbers
+  /// are reachable with the remote alone.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final ok = <LogicalKeyboardKey>{
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+      LogicalKeyboardKey.select,
+      LogicalKeyboardKey.gameButtonA,
+      LogicalKeyboardKey.space,
+    };
+    if (!ok.contains(event.logicalKey)) return KeyEventResult.ignored;
+    final now = DateTime.now();
+    final window = _okWindow;
+    if (window == null || now.difference(window) > const Duration(seconds: 3)) {
+      _okWindow = now;
+      _okPresses = 0;
+    }
+    _okPresses++;
+    if (_okPresses >= 5) {
+      _okPresses = 0;
+      _okWindow = null;
+      _openKiosk();
+    }
+    return KeyEventResult.handled;
   }
 
   void _openKiosk() {
@@ -127,8 +159,9 @@ class _ScreenPageState extends State<ScreenPage> {
             (item) => item.file == playback.currentVideo!.file,
           );
     final controller = playback.videoController;
-    final hasVideo =
-        controller != null && controller.value.isInitialized && !playback.suspended;
+    final hasVideo = controller != null &&
+        controller.value.isInitialized &&
+        !playback.suspended;
 
     final layout = manifest.effectiveLayout;
     final slotViews = <SlotView>[
@@ -138,8 +171,7 @@ class _ScreenPageState extends State<ScreenPage> {
           title: slot.file == null
               ? ''
               : (playback.titleOf(slot.file!) ?? slot.file!),
-          imagePath:
-              slot.file == null ? null : _mediaPath(service, slot.file!),
+          imagePath: slot.file == null ? null : _mediaPath(service, slot.file!),
           nextImagePath: slot.spec.kind != SlotKind.video
               ? _mediaPath(
                   service,
@@ -168,6 +200,7 @@ class _ScreenPageState extends State<ScreenPage> {
       brandLogoPath: _brandLogo(service),
       headerVisible: service.display.headerVisible,
       showDiagnosticsPeek: _peek,
+      showDiagnostics: service.diagnosticsOpen,
       mode: switch (manifest.mode) {
         PlayMode.images => ScreenMode.images,
         PlayMode.video => ScreenMode.videos,
@@ -210,9 +243,8 @@ class _ScreenPageState extends State<ScreenPage> {
       problemFix: problemFix,
       kioskExit: _kioskOpen,
       kioskError: _kioskError,
-      storageNote: service.media.usingFallback
-          ? ScreenView.internalStorageNote
-          : '',
+      storageNote:
+          service.media.usingFallback ? ScreenView.internalStorageNote : '',
       frameLine: service.frames.line,
       pin: service.pin,
       ipLine: '${service.localIp}:$kDefaultHttpPort',
@@ -229,34 +261,39 @@ class _ScreenPageState extends State<ScreenPage> {
         manifest.backgroundColor,
         fallback: const Color(0xFFFFFFFF),
       ),
-      body: GestureDetector(
-        // The kiosk exit window is the only input on the screen: a long press
-        // anywhere opens it, and it needs the exit password.
-        onTap: _peekDiagnostics,
-        onLongPress: _openKiosk,
-        child: ReceptionScreen(
-          view: view,
-          videoSurface: hasVideo ? VideoPlayer(controller) : null,
-      slotSurfaces: slotSurfaces,
-          passwordField: TextField(
-            controller: _password,
-            obscureText: true,
-            autofocus: true,
-            textDirection: TextDirection.ltr,
-            style: KayanDesign.body,
-            onSubmitted: (_) => unawaited(_submitKiosk()),
-            decoration: const InputDecoration(
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              border: OutlineInputBorder(),
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: GestureDetector(
+          // The kiosk exit window is the only input on the screen: a long press
+          // anywhere opens it, and it needs the exit password.
+          onTap: _peekDiagnostics,
+          onLongPress: _openKiosk,
+          child: ReceptionScreen(
+            view: view,
+            videoSurface: hasVideo ? VideoPlayer(controller) : null,
+            slotSurfaces: slotSurfaces,
+            passwordField: TextField(
+              controller: _password,
+              obscureText: true,
+              autofocus: true,
+              textDirection: TextDirection.ltr,
+              style: KayanDesign.body,
+              onSubmitted: (_) => unawaited(_submitKiosk()),
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                border: OutlineInputBorder(),
+              ),
             ),
+            onKioskEnter: () => unawaited(_submitKiosk()),
+            onKioskCancel: () => setState(() {
+              _kioskOpen = false;
+              _kioskError = false;
+              _password.clear();
+            }),
           ),
-          onKioskEnter: () => unawaited(_submitKiosk()),
-          onKioskCancel: () => setState(() {
-            _kioskOpen = false;
-            _kioskError = false;
-            _password.clear();
-          }),
         ),
       ),
     );
@@ -309,5 +346,6 @@ class _ScreenPageState extends State<ScreenPage> {
 }
 
 /// The error the screen would report, from the flash drive or the player.
-String playbackErrorOf(ScreenService service) =>
-    service.media.error.isNotEmpty ? service.media.error : service.playback.error;
+String playbackErrorOf(ScreenService service) => service.media.error.isNotEmpty
+    ? service.media.error
+    : service.playback.error;

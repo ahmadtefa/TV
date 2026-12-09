@@ -48,6 +48,18 @@ class _FakeDelegate implements ScreenServerDelegate {
   bool paired = true;
 
   @override
+  Map<String, Object?> diagnostics() => {
+        'frames': 'إطارات: 60/ث',
+        'memoryMb': 120,
+        'storage': const <String>['مكان المحتوى الحالي: /storage/1A2B-3C4D/KayanTV'],
+      };
+
+  int diagnosticsShows = 0;
+
+  @override
+  void showDiagnostics(int seconds) => diagnosticsShows++;
+
+  @override
   Future<String> unpair() async {
     paired = false;
     pin = '654321';
@@ -225,6 +237,45 @@ void main() {
     final token =
         await again.pair(pin: '654321', client: 'manager', name: 'برنامج المدير');
     expect(token, 'token-manager');
+  });
+
+  test('المدير بيقرأ تشخيص الشاشة ويعرضه على التلفزيون', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final manager =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(manager.close);
+    await manager.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    final report = await manager.diagnostics();
+    expect(report['frames'], isA<String>());
+    expect(report['memoryMb'], isA<num>());
+
+    await manager.showDiagnostics(30);
+    expect(delegate.diagnosticsShows, 1);
+  });
+
+  test('برنامج العرض مش مسموح له يعرض التشخيص على الشاشة', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final display =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(display.close);
+    await display.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
+
+    await expectLater(
+      display.showDiagnostics(30),
+      throwsA(isA<KayanProtocolException>()),
+    );
+    expect(delegate.diagnosticsShows, 0);
   });
 
   test('برنامج العرض مش مسموح له يلغي الربط', () async {

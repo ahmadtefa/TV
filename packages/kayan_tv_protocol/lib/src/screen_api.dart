@@ -86,6 +86,34 @@ class ScreenApi {
     return body['pin'] as String? ?? '';
   }
 
+  /// The screen's own numbers: frames a second, dropped frames, memory and
+  /// where the content is stored.
+  Future<Map<String, Object?>> diagnostics() async {
+    final response = await _client
+        .get(_uri('/api/v1/diagnostics'), headers: _headers)
+        .timeout(const Duration(seconds: 10));
+    final body = _decode(response);
+    final report = body['diagnostics'];
+    return report is Map
+        ? report.cast<String, Object?>()
+        : <String, Object?>{};
+  }
+
+  /// Shows the diagnostics panel on the screen itself for [seconds].
+  Future<void> showDiagnostics(int seconds) async {
+    final response = await _client
+        .post(
+          _uri('/api/v1/diagnostics/show'),
+          headers: {
+            ..._headers,
+            'content-type': 'application/json; charset=utf-8',
+          },
+          body: jsonEncode({'seconds': seconds}),
+        )
+        .timeout(const Duration(seconds: 10));
+    _decode(response);
+  }
+
   Future<ScreenStatus> status() async {
     final response = await _client
         .get(_uri('/api/v1/status'), headers: _headers)
