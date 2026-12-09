@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
+import 'call_log.dart';
 import 'device_channel.dart';
 import 'frame_stats.dart';
 import 'live_service.dart';
@@ -304,10 +306,28 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   Future<CallRequest> ring(CallRequest request) async {
     _callTimeout?.cancel();
     _call = request;
-    await playback.suspend();
-    await bell.start(
-      playback.manifest.ring,
-      callTimeoutSec: request.timeoutSec,
+    final log = CallLog(id: request.callId, from: request.from);
+    _lastCall = log;
+    await runCallSteps(
+      log: log,
+      // The overlay first: a pause or a bell that fails must not hide it.
+      showOverlay: () {
+        notifyListeners();
+        try {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            log.overlayDrawn = true;
+            notifyListeners();
+          });
+          WidgetsBinding.instance.scheduleFrame();
+        } on Object {
+          // No binding (a test): the request itself is what is recorded.
+        }
+      },
+      pause: playback.suspend,
+      ring: () => bell.start(
+        playback.manifest.ring,
+        callTimeoutSec: request.timeoutSec,
+      ),
     );
     _callTimeout = Timer(Duration(seconds: request.timeoutSec), () {
       unawaited(endCall(answeredBy: 'timeout'));
@@ -315,6 +335,12 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     notifyListeners();
     return request;
   }
+
+  CallLog? _lastCall;
+
+  /// The last manager call and how it went, one line for the diagnostics
+  /// panel. Empty until the first call arrives.
+  String get callLine => _lastCall?.line ?? '';
 
   @override
   Future<void> answerCall(String callId, String by) async {
@@ -524,6 +550,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         'freeBytes': media.freeBytes,
         'totalBytes': media.totalBytes,
         'nowTitle': status.nowTitle,
+        'lastCall': _lastCall?.toJson(),
         'brokenFiles': [
           for (final entry in playback.brokenReasons.entries)
             {'file': entry.key, 'error': entry.value}

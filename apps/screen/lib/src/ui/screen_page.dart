@@ -252,7 +252,10 @@ class _ScreenPageState extends State<ScreenPage> {
       brokenFiles: playback.brokenFiles,
       brokenReasons: playback.brokenReasons,
       volumeSummary: service.media.volumeSummary,
-      diagnostics: service.media.diagnostics,
+      diagnostics: [
+        ...service.media.diagnostics,
+        if (service.callLine.isNotEmpty) service.callLine,
+      ],
       beaconLine: service.beaconLine,
       beaconLog: service.beaconLog,
     );
