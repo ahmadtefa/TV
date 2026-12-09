@@ -97,6 +97,19 @@ void main() {
     expect(buildAlarmLine(), '');
   });
 
+  test('a file that is not on the flash drive is named, not left black', () {
+    final alarm = buildAlarmLine(missingFile: 'clip-3.mp4');
+    expect(alarm, 'ملف مش موجود على الفلاشة: clip-3.mp4');
+  });
+
+  test('a real failure outranks a missing file', () {
+    final alarm = buildAlarmLine(
+      lastCommand: note('/api/v1/upload', 422, error: 'صيغة مش مدعومة'),
+      missingFile: 'clip-3.mp4',
+    );
+    expect(alarm, 'مرفوض: صيغة مش مدعومة');
+  });
+
   test('an unknown path is shown as it came', () {
     expect(commandName('/api/v1/something-new'), '/api/v1/something-new');
   });

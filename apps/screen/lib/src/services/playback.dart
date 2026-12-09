@@ -118,6 +118,18 @@ class PlaybackController extends ChangeNotifier {
     return out.toList();
   }
 
+  /// The first file a part is supposed to show that is not on the flash
+  /// drive. That part stays black, so the status line names the file instead
+  /// of leaving a black rectangle without a word.
+  String? get missingFile {
+    for (final slot in _slots) {
+      if (!slot.missing) continue;
+      final name = slot.file;
+      if (name != null && name.isNotEmpty) return name;
+    }
+    return null;
+  }
+
   /// The newest video problem in any part: file, the player's text, when.
   /// Null when nothing has gone wrong.
   ({String file, String reason, DateTime at})? get lastPlayerError {

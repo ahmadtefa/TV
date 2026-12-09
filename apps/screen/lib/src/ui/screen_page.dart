@@ -267,6 +267,7 @@ class _ScreenPageState extends State<ScreenPage> {
       healthAlarm: buildAlarmLine(
         lastCommand: service.lastCommand,
         playerError: playback.lastPlayerError,
+        missingFile: playback.missingFile ?? '',
       ),
       beaconLine: service.beaconLine,
       beaconLog: service.beaconLog,

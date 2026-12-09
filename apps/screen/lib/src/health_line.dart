@@ -58,6 +58,7 @@ String buildHealthLine({
 String buildAlarmLine({
   RequestNote? lastCommand,
   ({String file, String reason, DateTime at})? playerError,
+  String missingFile = '',
 }) {
   final refused = lastCommand != null && !lastCommand.ok ? lastCommand : null;
   final playerAt = playerError?.at;
@@ -67,6 +68,9 @@ String buildAlarmLine({
   }
   if (playerError != null) {
     return 'خطأ فيديو: ${playerError.file} — ${playerError.reason}';
+  }
+  if (missingFile.isNotEmpty) {
+    return 'ملف مش موجود على الفلاشة: $missingFile';
   }
   return '';
 }
