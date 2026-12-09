@@ -582,6 +582,12 @@ class KayanScreenServer {
       return;
     }
     final socket = await WebSocketTransformer.upgrade(request);
+    // A screen sits in a shop all day and the manager keeps its window open:
+    // without a heartbeat a Wi-Fi access point or a router silently drops the
+    // idle connection and the manager shows "not connected" until it
+    // reconnects. A ping every twenty seconds keeps it alive, and a socket
+    // that stops answering is closed instead of looking connected.
+    socket.pingInterval = const Duration(seconds: 20);
     _sockets.add(socket);
     _socketKinds[socket] = _clientKind(request);
     _publishClients();
