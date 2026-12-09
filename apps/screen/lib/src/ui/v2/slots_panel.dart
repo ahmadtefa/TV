@@ -28,7 +28,7 @@ class SlotsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final slots = view.slots;
     if (slots.isEmpty) return const SizedBox.shrink();
-    final gap = view.gap.toDouble();
+    final gap = view.gap.clamp(0, maxGap).toDouble();
     switch (view.arrangement) {
       case Arrangement.single:
         return _pane(slots.first);
@@ -123,7 +123,11 @@ class SlotsPanel extends StatelessWidget {
 
   /// Corner radius of a part, so a wall of pictures reads as parts rather
   /// than one slab.
-  static const double radius = 14;
+  static const double radius = 6;
+
+  /// The widest gap between parts. The manager's number is kept when it is
+  /// smaller; a larger one is cut to this so the white stays thin.
+  static const int maxGap = 4;
 
   /// One part: its picture, its video, or black.
   Widget _pane(SlotView slot) {

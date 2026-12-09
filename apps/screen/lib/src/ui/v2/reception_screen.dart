@@ -48,6 +48,10 @@ class ReceptionScreen extends StatelessWidget {
         !view.receiving &&
         !view.hasProblem;
 
+    // Parts fill the screen edge to edge: the white shows only in the thin
+    // gap between them, never as a frame around them.
+    final fullBleed =
+        !view.startup && !view.waiting && !view.empty && view.slots.isNotEmpty;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: ColoredBox(
@@ -69,12 +73,14 @@ class ReceptionScreen extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KayanDesign.sideMargin,
-                      24,
-                      KayanDesign.sideMargin,
-                      KayanDesign.bottomMargin,
-                    ),
+                    padding: fullBleed
+                        ? EdgeInsets.zero
+                        : const EdgeInsets.fromLTRB(
+                            KayanDesign.sideMargin,
+                            24,
+                            KayanDesign.sideMargin,
+                            KayanDesign.bottomMargin,
+                          ),
                     child: _body(),
                   ),
                   if (view.callActive) _CallOverlay(title: view.callTitle),
@@ -152,10 +158,7 @@ class ReceptionScreen extends StatelessWidget {
   /// box is kept inside the screen whatever the size or orientation.
   Widget _floatingTicker(ScreenView view) => LayoutBuilder(
         builder: (context, constraints) {
-          final height = (view.tickerFontSize * 2.0 > KayanDesign.tickerHeight
-                  ? view.tickerFontSize * 2.0
-                  : KayanDesign.tickerHeight)
-              .floorToDouble();
+          final height = KayanDesign.tickerBarHeight(view.tickerFontSize);
           final width = constraints.maxWidth * view.tickerWidth;
           final left = (constraints.maxWidth * view.tickerX)
               .clamp(0.0, constraints.maxWidth - width);
@@ -185,15 +188,7 @@ class ReceptionScreen extends StatelessWidget {
     }
     if (view.empty) return _EmptyContent(mode: view.mode);
     if (view.slots.isNotEmpty) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KayanDesign.sideMargin,
-          12,
-          KayanDesign.sideMargin,
-          KayanDesign.bottomMargin,
-        ),
-        child: SlotsPanel(view: view, surfaces: slotSurfaces ?? const {}),
-      );
+      return SlotsPanel(view: view, surfaces: slotSurfaces ?? const {});
     }
     switch (view.mode) {
       case ScreenMode.both:
@@ -744,10 +739,7 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
         : base;
     // Whole pixels: a fractional height leaves the column a fraction short and
     // Flutter paints an overflow stripe over the ticker.
-    final height = (widget.fontSize * 2.0 > KayanDesign.tickerHeight
-            ? widget.fontSize * 2.0
-            : KayanDesign.tickerHeight)
-        .floorToDouble();
+    final height = KayanDesign.tickerBarHeight(widget.fontSize);
     return Container(
       height: height,
       color:

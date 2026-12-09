@@ -49,6 +49,13 @@ class KayanDesign {
   static const double topBarHeight = 88;
   static const double statusBarHeight = 46;
   static const double tickerHeight = 64;
+
+  /// A slim strip: the text height plus a little air, not a fixed 64 px band.
+  /// Whole pixels, so the column is never a fraction short.
+  static double tickerBarHeight(num fontSize) {
+    final wanted = fontSize * 1.5;
+    return (wanted < 44 ? 44 : wanted).floorToDouble();
+  }
   static const double sideMargin = 32;
   static const double bottomMargin = 26;
 
