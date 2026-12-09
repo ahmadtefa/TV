@@ -362,33 +362,56 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   /// panel. Empty until the first call arrives.
   String get callLine => _lastCall?.line ?? '';
 
+  /// An answer from the manager ends whatever is ringing, even when the id it
+  /// names is not the one on the screen. A call left ringing under a 200 in the
+  /// manager's log is the worst answer there is; the id it ended goes back in
+  /// the reply so a manager holding a stale id can see the difference.
   @override
-  Future<void> answerCall(String callId, String by) async {
-    if (_call?.callId != callId) return;
-    await endCall(answeredBy: by);
-  }
+  Future<String?> answerCall(String callId, String by) =>
+      _endRinging(answeredBy: by, askedFor: callId);
 
   @override
-  Future<void> cancelCall(String callId) async {
-    if (_call?.callId != callId) return;
-    await endCall(answeredBy: 'cancelled');
-  }
+  Future<String?> cancelCall(String callId) =>
+      _endRinging(answeredBy: 'cancelled', askedFor: callId);
 
   /// Ends the call and lets playback continue by itself.
   Future<void> endCall({required String answeredBy}) async {
+    await _endRinging(answeredBy: answeredBy);
+  }
+
+  /// Clears the overlay first, then stops the bell and starts the picture
+  /// again: whatever either of those does, the call is off the screen.
+  Future<String?> _endRinging({
+    required String answeredBy,
+    String askedFor = '',
+  }) async {
     _callTimeout?.cancel();
     _callTimeout = null;
     final finished = _call;
+    if (finished == null) return null;
     _call = null;
-    await bell.stop();
-    await playback.resume();
+    notifyListeners();
+    if (askedFor.isNotEmpty && askedFor != finished.callId) {
+      debugPrint('call $askedFor ended the ringing call ${finished.callId}');
+    }
+    try {
+      await bell.stop();
+    } on Object {
+      // A bell that fails to stop must not keep the call on the screen.
+    }
+    try {
+      await playback.resume();
+    } on Object {
+      // Same for the player.
+    }
     _server?.broadcast(
       ScreenEvent(ScreenEvent.callEnded, {
-        'callId': finished?.callId ?? '',
+        'callId': finished.callId,
         'answeredBy': answeredBy,
       }),
     );
     notifyListeners();
+    return finished.callId;
   }
 
   /// The secretary answers from the screen itself.

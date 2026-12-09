@@ -950,6 +950,7 @@ class PlaylistManifest {
     this.font = '',
     this.sentBy = '',
     this.sentAt,
+    this.muteVideo = false,
   });
 
   final String playlistId;
@@ -981,6 +982,12 @@ class PlaylistManifest {
   /// top of the manifest instead of inside the ticker. Empty means the ticker's
   /// own choice stands.
   final String font;
+
+  /// The manager's switch for the video's sound: true mutes every video part,
+  /// false plays it, and an absent field in the message means sound on. It
+  /// travels with the manifest, so the screen keeps it across a restart until
+  /// the manager sends another one.
+  final bool muteVideo;
 
   /// Name of the person who sent it ("أحمد" / "السكرتيرة").
   final String sentBy;
@@ -1174,6 +1181,7 @@ class PlaylistManifest {
         'font': font,
         'sentBy': sentBy,
         'sentAt': sentAt?.toUtc().toIso8601String(),
+        'muteVideo': muteVideo,
       };
 
   factory PlaylistManifest.fromJson(Map<String, Object?> json) =>
@@ -1215,6 +1223,7 @@ class PlaylistManifest {
               ),
         sentBy: json['sentBy'] as String? ?? '',
         sentAt: DateTime.tryParse(json['sentAt'] as String? ?? '')?.toLocal(),
+        muteVideo: json['muteVideo'] as bool? ?? false,
       );
 
   PlaylistManifest copyWith({
@@ -1229,6 +1238,7 @@ class PlaylistManifest {
     RingConfig? ring,
     String? backgroundColor,
     bool? shadow,
+    bool? muteVideo,
   }) =>
       PlaylistManifest(
         playlistId: playlistId,

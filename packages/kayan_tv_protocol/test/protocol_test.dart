@@ -97,14 +97,18 @@ class _FakeDelegate implements ScreenServerDelegate {
   }
 
   @override
-  Future<void> answerCall(String callId, String by) async {
+  Future<String?> answerCall(String callId, String by) async {
     answeredBy = by;
+    final ended = ringing?.callId;
     ringing = null;
+    return ended;
   }
 
   @override
-  Future<void> cancelCall(String callId) async {
+  Future<String?> cancelCall(String callId) async {
+    final ended = ringing?.callId;
     ringing = null;
+    return ended;
   }
 
   @override
@@ -211,6 +215,23 @@ void main() {
     expect(decoded.ticker.lines, ['عروض الأسبوع', 'شكراً لتعاملكم معنا']);
     expect(decoded.schedule.single.end, '12:00');
     expect(decoded.sentBy, 'أحمد');
+  });
+
+  test('كتم صوت الفيديو بيسافر مع المانيفست، وغيابه معناه الصوت شغال',
+      () {
+    const silent = PlaylistManifest(
+      playlistId: 'pl-mute',
+      muteVideo: true,
+    );
+    final back = PlaylistManifest.fromJson(
+      jsonDecode(jsonEncode(silent.toJson())) as Map<String, Object?>,
+    );
+    expect(back.muteVideo, isTrue);
+    expect(
+      PlaylistManifest.fromJson(const {'playlistId': 'pl-1'}).muteVideo,
+      isFalse,
+      reason: 'العميل القديم مش بيبعت الحقل، والصوت بيفضل شغال',
+    );
   });
 
   test('إلغاء الربط بيمسح التوكن ويطلّع كود جديد', () async {

@@ -6,6 +6,7 @@ import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'slot_player.dart';
+import 'video_engine.dart';
 
 /// Runs the parts of the screen. Every part is a [SlotPlayer] with its own
 /// files and its own clock; the controller only keeps them together, freezes
@@ -163,6 +164,9 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> applyManifest(PlaylistManifest manifest) async {
     _manifest = manifest;
+    // Before anything opens: the clips that follow this manifest come up with
+    // the manager's mute setting, and the ones already on screen follow it.
+    await EngineVideo.applyMuted(manifest.muteVideo);
     _error = '';
     await _restart();
   }

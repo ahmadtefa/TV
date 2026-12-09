@@ -8,6 +8,7 @@ import 'screen_state.dart';
 import 'video_diagnostic.dart';
 import 'media_image.dart';
 import 'slots_panel.dart';
+import 'package:flutter/scheduler.dart';
 
 /// The reception screen exactly as spec 709 v2.3 describes it: a top bar, a
 /// one-section status bar, the image and video panels, the ticker, and the
@@ -696,15 +697,21 @@ class _Ticker extends StatefulWidget {
 }
 
 class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 20),
-  );
+  /// Seconds since the line started moving. The position is worked out from
+  /// this and the manager's speed, so the line travels at exactly the speed the
+  /// manager set and the next pass begins the instant it leaves the strip:
+  /// there is no pause of our own, and none that grows with the text.
+  final ValueNotifier<double> _seconds = ValueNotifier<double>(0);
+  late final Ticker _ticker = createTicker(_tick);
+
+  void _tick(Duration elapsed) {
+    _seconds.value = elapsed.inMicroseconds / 1000000;
+  }
 
   @override
   void initState() {
     super.initState();
-    _controller.repeat();
+    _ticker.start();
   }
 
   @override
@@ -712,16 +719,16 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
     super.didUpdateWidget(oldWidget);
     // A new text or speed starts the line again from its first position.
     if (oldWidget.text != widget.text || oldWidget.speed != widget.speed) {
-      _controller
-        ..stop()
-        ..value = 0
-        ..repeat();
+      _ticker.stop();
+      _seconds.value = 0;
+      _ticker.start();
     }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ticker.dispose();
+    _seconds.dispose();
     super.dispose();
   }
 
@@ -796,18 +803,11 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                   final viewport =
                       constraints.maxWidth < 0 ? 0.0 : constraints.maxWidth;
                   final travel = viewport + textWidth < 1 ? 1.0 : viewport + textWidth;
-                  final duration = Duration(
-                    milliseconds: (travel / widget.speed * 1000)
-                        .round()
-                        .clamp(1000, 600000),
-                  );
-                  if (_controller.duration != duration) {
-                    _controller.duration = duration;
-                  }
+                  final speed = widget.speed < 1 ? 1 : widget.speed;
                   return ClipRect(
-                    child: AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, child) {
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _seconds,
+                      builder: (context, seconds, child) {
                         // Right to left starts at the right edge and walks out;
                         // left to right starts off the left edge and comes in.
                         // The line enters from the far edge and leaves past the
@@ -815,13 +815,15 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                         // longer than the line itself. The phase starts the line
                         // fully inside, so the strip is never blank on the first
                         // frame after a change.
-                        final phase =
-                            (widget.leftToRight ? textWidth : viewport) /
-                                travel;
-                        final progress = (_controller.value + phase) % 1.0;
+                        // The line walks the strip plus its own width and then
+                        // wraps: the frame it leaves one edge it is already
+                        // coming in at the other. It starts fully inside, so
+                        // the strip is never blank on the first frame.
+                        final start = widget.leftToRight ? textWidth : viewport;
+                        final walked = (seconds * speed + start) % travel;
                         final offset = widget.leftToRight
-                            ? -textWidth + progress * travel
-                            : viewport - progress * travel;
+                            ? -textWidth + walked
+                            : viewport - walked;
                         return Transform.translate(
                           offset: Offset(offset, 0),
                           child: child,

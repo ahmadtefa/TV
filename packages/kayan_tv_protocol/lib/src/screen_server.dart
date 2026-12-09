@@ -64,9 +64,12 @@ abstract class ScreenServerDelegate {
 
   Future<CallRequest> ring(CallRequest request);
 
-  Future<void> answerCall(String callId, String by);
+  /// Ends the ringing call and returns the id it ended, or null when nothing
+  /// was ringing. The id goes back in the answer so a manager whose own id is
+  /// stale can see which call the screen cleared.
+  Future<String?> answerCall(String callId, String by);
 
-  Future<void> cancelCall(String callId);
+  Future<String?> cancelCall(String callId);
 
   Future<void> setTicker(TickerConfig ticker);
 
@@ -424,16 +427,17 @@ class KayanScreenServer {
       if (request.method == 'POST' && callAction != null) {
         final callId = callAction.group(1)!;
         final action = callAction.group(2)!;
+        final String? ended;
         if (action == 'answer') {
           final body = await _readJson(request);
-          await delegate.answerCall(
+          ended = await delegate.answerCall(
             callId,
             body['by'] as String? ?? 'secretary',
           );
         } else {
-          await delegate.cancelCall(callId);
+          ended = await delegate.cancelCall(callId);
         }
-        return await _json(request, 200, {'ok': true});
+        return await _json(request, 200, {'ok': true, 'ended': ended});
       }
       return await _json(request, 404, {'error': 'مسار غير معروف: $path'});
     } on MediaRejected catch (rejected) {

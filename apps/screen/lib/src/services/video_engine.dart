@@ -19,6 +19,7 @@ class EngineVideo {
   /// What mpv says the file is, read from mpv itself rather than from
   /// media_kit's track list, which can still be empty when the first picture
   /// arrives.
+  NativePlayer? _native;
   String _mpvCodec = '';
   String _mpvContainer = '';
   StreamSubscription<void>? _paramsWatch;
@@ -26,6 +27,21 @@ class EngineVideo {
 
   /// The engine's name and version, for the line on screen.
   static const String engineName = 'libmpv (media_kit 1.2.6)';
+
+  /// The manager's mute switch, for the whole screen: a new clip opens muted
+  /// and every clip already open follows it, so the setting outlives a clip
+  /// change without anyone re-sending it.
+  static bool muted = false;
+
+  static final List<EngineVideo> _open = [];
+
+  /// Mutes or unmutes every clip on the screen, now and for the next one.
+  static Future<void> applyMuted(bool value) async {
+    muted = value;
+    for (final video in _open.toList()) {
+      await video._applyMute();
+    }
+  }
 
   static Future<EngineVideo> open(
     String path,
@@ -44,6 +60,8 @@ class EngineVideo {
     final controller = VideoController(player);
     final video = EngineVideo._(player, controller, path, name);
     final native = player.platform;
+    video._native = native is NativePlayer ? native : null;
+    _open.add(video);
     if (native is NativePlayer) {
       // Software decoding, always: this is the whole point of the engine.
       await native.setProperty('hwdec', 'no');
@@ -53,6 +71,7 @@ class EngineVideo {
       await native.setProperty('correct-downscaling', 'no');
       await native.setProperty('interpolation', 'no');
     }
+    await video._applyMute();
     if (loop) await player.setPlaylistMode(PlaylistMode.loop);
     await player.open(Media(path), play: true);
     video._watchMpvNames(native is NativePlayer ? native : null);
@@ -150,7 +169,19 @@ class EngineVideo {
     });
   }
 
+  /// Mute, not pause: the picture keeps moving and only the sound goes.
+  Future<void> _applyMute() async {
+    final native = _native;
+    if (native == null) return;
+    try {
+      await native.setProperty('mute', muted ? 'yes' : 'no');
+    } on Object {
+      // A player that is going away cannot be muted; the next one opens muted.
+    }
+  }
+
   Future<void> dispose() async {
+    _open.remove(this);
     _poll?.cancel();
     await _paramsWatch?.cancel();
     await player.dispose();

@@ -95,10 +95,10 @@ class _FakeScreen implements ScreenServerDelegate {
   Future<CallRequest> ring(CallRequest request) async => request;
 
   @override
-  Future<void> answerCall(String callId, String by) async {}
+  Future<String?> answerCall(String callId, String by) async => callId;
 
   @override
-  Future<void> cancelCall(String callId) async {}
+  Future<String?> cancelCall(String callId) async => callId;
 
   @override
   Future<void> setTicker(TickerConfig ticker) async {}
