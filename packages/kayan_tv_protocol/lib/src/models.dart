@@ -13,7 +13,7 @@ const int kDefaultDiscoveryPort = 47801;
 const String kDiscoveryMagic = 'tv';
 
 /// Default on-screen name of the reception screen.
-const String kDefaultScreenName = 'شاشة السكرتيرة';
+const String kDefaultScreenName = 'سكرتاريا كيان';
 
 /// What the screen shows: images only, video only, or both side by side.
 enum PlayMode {
