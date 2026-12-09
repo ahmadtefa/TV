@@ -45,7 +45,8 @@ class VideoCheck {
         reason: 'الفيديو $name صيغته غير مدعومة (mkv/webm/avi). '
             'الشاشة بتشغّل MP4 بس.',
         fix: 'حوّله إلى MP4 بكودك H.264 وبروفايل High أو Main، 8 بت، '
-            'وأقصى مقاس 1920×1080.',
+            'بمقاس 1280×720. شاشة العرض 720p، فأي مقاس أكبر بيتصغّر عليها '
+            'وبياخد مجهود زيادة من المعالج.',
       );
     }
     if (!_mp4Endings.any(lower.endsWith)) return;
@@ -69,8 +70,9 @@ class VideoCheck {
         fix: 'حوّله إلى MP4 بكودك H.264 وابعته تاني.',
       );
     }
-    const fix = 'حوّله إلى H.264 بروفايل High، 8 بت، أقصى مقاس 1920×1080، '
-        'مع faststart.';
+    const fix = 'حوّله إلى H.264 بروفايل High، 8 بت، بمقاس 1280×720، '
+        'مع faststart. شاشة العرض 720p، فأي مقاس أكبر بيتصغّر عليها وبياخد '
+        'مجهود زيادة من المعالج.';
     final isAvc = info.codec == 'avc1' || info.codec == 'avc3';
     if (!isAvc) {
       final label = switch (info.codec) {

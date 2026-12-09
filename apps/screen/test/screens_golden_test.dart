@@ -265,7 +265,7 @@ void main() {
     '52-call-with-health': both.copyWith(
       callActive: true,
       callFrom: 'أحمد',
-      healthLine: 'نسخة 8203 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+      healthLine: 'نسخة 8204 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
     ),
     '05-offline': both.copyWith(online: false),
     '06-first-run-empty': both.copyWith(empty: true, products: [], videos: []),
@@ -393,11 +393,11 @@ void main() {
     ),
     // السطر اللي تحت الصورة: النسخة، وصلة المدير، وآخر أمر وصل امتى وبأي رد.
     '49-health-strip': both.copyWith(
-      healthLine: 'نسخة 8203 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+      healthLine: 'نسخة 8204 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
     ),
     // نفس السطر لما يكون فيه فشل: الأمر اترفض، والخطأ في الفيديو.
     '50-health-alarm': both.copyWith(
-      healthLine: 'نسخة 8203 • المدير: غير متصل • آخر أمر: رفع ملف 12:04:02 (422)',
+      healthLine: 'نسخة 8204 • المدير: غير متصل • آخر أمر: رفع ملف 12:04:02 (422)',
       healthAlarm: 'مرفوض: الفيديو بصيغة HEVC مش مدعومة على الشاشة دي',
     ),
     // تشخيص الفيديو: كل حاجة الشاشة عارفاها عن الفيديو على وشها.
@@ -419,9 +419,20 @@ void main() {
         ],
       ),
     ),
+    // بعد ما الفيديو يشتغل: البانل بيتطبق لسطر رفيع فوق الصورة.
+    '54-video-diagnostic-collapsed': both.copyWith(
+      videoDiagnostic: const VideoDiagnostic(
+        lines: [
+          'المحرك: libmpv (media_kit 1.2.6) — فك الترميز: سوفتوير (hwdec=no)',
+        ],
+        collapsed: true,
+        summary: 'الفيديو شغال: h264 · 1280×720 · الموضع 0:07 · '
+            'libmpv (media_kit 1.2.6) سوفتوير',
+      ),
+    ),
     // مشكلة في الفيديو: الخطأ بياخد سطره الأحمر لوحده.
     '51-health-video-error': both.copyWith(
-      healthLine: 'نسخة 8203 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+      healthLine: 'نسخة 8204 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
       healthAlarm: 'خطأ فيديو: promo-1.mp4 — '
           'الفيديو اتفتح بس مفيش عرض بعد 8 ثواني (الصورة واقفة)',
     ),

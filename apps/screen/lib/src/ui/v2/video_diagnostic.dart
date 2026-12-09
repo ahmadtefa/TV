@@ -7,12 +7,24 @@ import 'design.dart';
 /// and the exact error. Written on the screen's own face so it can be
 /// photographed, not fetched from a log.
 class VideoDiagnostic {
-  const VideoDiagnostic({required this.lines, this.errorLine = ''});
+  const VideoDiagnostic({
+    required this.lines,
+    this.errorLine = '',
+    this.collapsed = false,
+    this.summary = '',
+  });
 
   final List<String> lines;
 
   /// The newest failure, whole. Empty when nothing failed.
   final String errorLine;
+
+  /// True once the picture is moving: the full panel folds into one thin
+  /// strip so it cannot hide the video it is reporting on.
+  final bool collapsed;
+
+  /// The one line the thin strip shows while the video plays.
+  final String summary;
 
   bool get hasError => errorLine.isNotEmpty;
 }
@@ -27,7 +39,25 @@ class VideoDiagnosticPanel extends StatelessWidget {
   static const String hint = 'صوّر الشاشة دي وابعتها';
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) =>
+      diagnostic.collapsed ? _strip(context) : _panel(context);
+
+  /// One line at the top of the picture while the video plays: the picture is
+  /// what matters, and this stays readable in a photograph.
+  Widget _strip(BuildContext context) => Align(
+        alignment: Alignment.topCenter,
+        child: Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          color: const Color(0xCC000000),
+          child: Text(
+            diagnostic.summary,
+            style: KayanDesign.style(22, color: const Color(0xFF9CFF9C)),
+          ),
+        ),
+      );
+
+  Widget _panel(BuildContext context) => ColoredBox(
         color: const Color(0xF7000000),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(48, 32, 48, 32),

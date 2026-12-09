@@ -5,6 +5,11 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      video_diag:
+        description: 'بناء تشخيص الفيديو (VIDEO_DIAG=true)'
+        type: boolean
+        default: false
 
 env:
   FLUTTER_VERSION: '3.50.2'
@@ -45,9 +50,16 @@ jobs:
           flutter analyze
       - name: بناء APK
         working-directory: apps/screen
+        env:
+          VIDEO_DIAG: ${{ github.event.inputs.video_diag }}
         run: |
-          flutter build apk --release --target-platform android-arm,android-arm64
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
+          # The video diagnosis is a build-time switch. A normal build leaves it
+          # off, so the panel is not in the app at all; a diagnostic build is
+          # the same code with --dart-define=VIDEO_DIAG=true.
+          DEFINE=""
+          if [ "$VIDEO_DIAG" = "true" ]; then DEFINE="--dart-define=VIDEO_DIAG=true"; fi
+          flutter build apk --release $DEFINE --target-platform android-arm,android-arm64
+          flutter build apk --release $DEFINE --split-per-abi --target-platform android-arm,android-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: kayan-screen-apk

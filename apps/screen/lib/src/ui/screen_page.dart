@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../build_flags.dart';
 import '../build_info.dart';
 import '../health_line.dart';
 import '../services/playback.dart';
@@ -176,11 +177,29 @@ class _ScreenPageState extends State<ScreenPage> {
     }
 
     final error = playback.lastPlayerError;
+    // The panel folds away as soon as a picture is actually moving, so it never
+    // hides the video it is reporting on. It comes back on its own when
+    // nothing plays, or when a failure is fresh.
+    final moving = videoSlots.any((slot) {
+      final video = slot.video;
+      return video != null && video.position > Duration.zero;
+    });
+    final freshError = error != null &&
+        DateTime.now().difference(error.at) < const Duration(seconds: 30);
+    final playing = videoSlots.isEmpty ? null : videoSlots.first.video;
+    final summary = playing == null
+        ? 'الفيديو لسه مفتحش'
+        : 'الفيديو شغال: ${playing.codec.isEmpty ? 'كودك مش معروف' : playing.codec}'
+            ' · ${playing.width ?? '?'}×${playing.height ?? '?'}'
+            ' · الموضع ${_clock(playing.position)}'
+            ' · ${EngineVideo.engineName} سوفتوير';
     return VideoDiagnostic(
       lines: lines,
       errorLine: error == null
           ? ''
           : 'الخطأ: ${error.file} — ${error.reason}',
+      collapsed: moving && !freshError,
+      summary: summary,
     );
   }
 
@@ -390,7 +409,8 @@ class _ScreenPageState extends State<ScreenPage> {
         managerConnected: service.managerConnected,
         lastCommand: service.lastCommand,
       ),
-      videoDiagnostic: _videoDiagnostic(service, playback, context),
+      videoDiagnostic:
+          kVideoDiagnostic ? _videoDiagnostic(service, playback, context) : null,
       healthAlarm: buildAlarmLine(
         lastCommand: service.lastCommand,
         playerError: playback.lastPlayerError,
