@@ -6,6 +6,8 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
+import '../build_info.dart';
+import '../health_line.dart';
 import 'call_log.dart';
 import 'device_channel.dart';
 import 'frame_stats.dart';
@@ -37,6 +39,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   String _localIp = '';
   bool _screenOn = true;
   Map<String, int> _clients = const {};
+  RequestNote? _lastCommand;
   String _bootError = '';
   bool _started = false;
   bool _ready = false;
@@ -203,6 +206,12 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
           '\u0645\u0634 \u0642\u0627\u062f\u0631 \u0623\u0641\u062a\u062d \u0627\u0644\u0645\u0646\u0641\u0630 $kDefaultHttpPort: $error';
     }
     _server = server;
+    server.onActivity = () {
+      final note = server.lastCommand;
+      if (note == null || identical(note, _lastCommand)) return;
+      _lastCommand = note;
+      notifyListeners();
+    };
 
     try {
       _beacon = await KayanDiscovery.startBeacon(
@@ -600,6 +609,26 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     return token;
   }
 
+  /// The newest request the manager sent that asked the screen to do
+  /// something, or that the screen refused. What the status line on the screen
+  /// shows, so a call that never arrived is visible as an old time.
+  RequestNote? get lastCommand => _lastCommand;
+
+  /// The last commands, newest first, for the diagnostics panel.
+  List<String> get recentCommands {
+    final server = _server;
+    if (server == null) return const [];
+    final lines = <String>[];
+    for (final note in server.recent.reversed) {
+      if (!note.isCommand) continue;
+      final why = note.error.isEmpty ? '' : ' ${note.error}';
+      lines.add('${clockOf(note.at)} ${note.method} ${note.path} '
+          '(${note.status})$why');
+      if (lines.length == 8) break;
+    }
+    return lines;
+  }
+
   @override
   void clientConnectionChanged(Map<String, int> connected) {
     _clients = connected;
@@ -612,7 +641,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         name: _settings.deviceName,
         role: 'screen',
         protocol: kProtocolVersion,
-        version: '0.1.0',
+        version: '0.1.0+$kBuildNumber',
         ip: _localIp.isEmpty ? '127.0.0.1' : _localIp,
         port: kDefaultHttpPort,
         model: Platform.isAndroid ? 'android' : Platform.operatingSystem,

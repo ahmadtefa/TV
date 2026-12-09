@@ -600,4 +600,65 @@ void main() {
       expect(event?.data['answeredBy'], 'secretary');
     });
   });
+
+  group('سطر الحالة على الشاشة', () {
+    test('النداء اللي وصل بيتسجل بوقته ورده', () async {
+      final (server, _, api, port) = await startScreen();
+      final token =
+          await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+      final before = server.recent.length;
+
+      final (status, _) =
+          await _call(port, 'POST', '/api/v1/call', token: token, body: {
+        'from': 'المدير',
+      });
+
+      expect(status, 200);
+      expect(server.recent.length, greaterThan(before));
+      final note = server.lastCommand!;
+      expect(note.path, '/api/v1/call');
+      expect(note.status, 200);
+      expect(note.isCommand, isTrue);
+      expect(note.ok, isTrue);
+    });
+
+    test('نداء من غير ربط بيتسجل مرفوض ومعاه سببه', () async {
+      final (server, _, _, port) = await startScreen();
+
+      final (status, _) =
+          await _call(port, 'POST', '/api/v1/call', body: {'from': 'المدير'});
+
+      expect(status, 401);
+      final note = server.lastCommand!;
+      expect(note.path, '/api/v1/call');
+      expect(note.status, 401);
+      expect(note.isCommand, isTrue);
+      expect(note.ok, isFalse);
+      expect(note.error, isNotEmpty);
+    });
+
+    test('قراءة الحالة مش أمر، فمش بتمسح آخر أمر', () async {
+      final (server, _, _, port) = await startScreen();
+
+      await _call(port, 'GET', '/api/v1/ping');
+
+      expect(server.recent, isNotEmpty);
+      expect(server.lastCommand, isNull);
+    });
+
+    test('المدير اللي بيفتح الاتصال بيتسجل من غير ما يبقى أمر', () async {
+      final (server, _, api, port) = await startScreen();
+      final token =
+          await api.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+      final socket =
+          await WebSocket.connect('ws://127.0.0.1:$port/ws?token=$token');
+      addTearDown(() => socket.close());
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(server.recent.last.path, '/ws');
+      expect(server.recent.last.status, 101);
+      expect(server.recent.last.isCommand, isFalse);
+    });
+  });
 }

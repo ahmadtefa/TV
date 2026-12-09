@@ -118,6 +118,20 @@ class PlaybackController extends ChangeNotifier {
     return out.toList();
   }
 
+  /// The newest video problem in any part: file, the player's text, when.
+  /// Null when nothing has gone wrong.
+  ({String file, String reason, DateTime at})? get lastPlayerError {
+    ({String file, String reason, DateTime at})? best;
+    for (final slot in _slots) {
+      final at = slot.lastErrorAt;
+      if (at == null) continue;
+      if (best == null || at.isAfter(best.at)) {
+        best = (file: slot.lastErrorFile, reason: slot.lastErrorReason, at: at);
+      }
+    }
+    return best;
+  }
+
   /// Why each broken file failed, the player's own text, once per file.
   Map<String, String> get brokenReasons {
     final out = <String, String>{};

@@ -260,6 +260,12 @@ void main() {
     '03-videos-only': videosOnly,
     // The manager's name, from the call's `from` field, in the red circle.
     '04-call': both.copyWith(callActive: true, callFrom: 'أحمد'),
+    // النداء وصل: الشاشة بتقول كده فوق الصورة، والسطر تحت بيوري وقته ورده.
+    '52-call-with-health': both.copyWith(
+      callActive: true,
+      callFrom: 'أحمد',
+      healthLine: 'نسخة 8202 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+    ),
     '05-offline': both.copyWith(online: false),
     '06-first-run-empty': both.copyWith(empty: true, products: [], videos: []),
     '07-receiving': both.copyWith(receiving: true),
@@ -383,6 +389,21 @@ void main() {
         VideoCard('تجهيز طلب عميل من فرع مدينة نصر الكبير'),
         VideoCard('تحميل الشحنة'),
       ],
+    ),
+    // السطر اللي تحت الصورة: النسخة، وصلة المدير، وآخر أمر وصل امتى وبأي رد.
+    '49-health-strip': both.copyWith(
+      healthLine: 'نسخة 8202 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+    ),
+    // نفس السطر لما يكون فيه فشل: الأمر اترفض، والخطأ في الفيديو.
+    '50-health-alarm': both.copyWith(
+      healthLine: 'نسخة 8202 • المدير: غير متصل • آخر أمر: رفع ملف 12:04:02 (422)',
+      healthAlarm: 'مرفوض: الفيديو بصيغة HEVC مش مدعومة على الشاشة دي',
+    ),
+    // مشكلة في الفيديو: الخطأ بياخد سطره الأحمر لوحده.
+    '51-health-video-error': both.copyWith(
+      healthLine: 'نسخة 8202 • المدير: متصل • آخر أمر: نداء 12:09:40 (200)',
+      healthAlarm: 'خطأ فيديو: promo-1.mp4 — '
+          'الفيديو اتفتح بس مفيش عرض بعد 8 ثواني (الصورة واقفة)',
     ),
   };
 

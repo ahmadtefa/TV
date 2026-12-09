@@ -39,6 +39,21 @@ class SlotPlayer extends ChangeNotifier {
   final Map<String, String> _errors = {};
   bool _missing = false;
 
+  /// The newest thing that went wrong with a video in this part: which file,
+  /// the player's own text, and when. Empty until something does.
+  String lastErrorFile = '';
+  String lastErrorReason = '';
+  DateTime? lastErrorAt;
+  Timer? _stallTimer;
+
+  void _noteError(String file, String reason) {
+    lastErrorFile = file;
+    lastErrorReason = reason.trim().isEmpty ? 'السبب مش معروف' : reason;
+    lastErrorAt = DateTime.now();
+    onNeedsRedraw?.call();
+    notifyListeners();
+  }
+
   int get index => _index;
   DateTime? get startedAt => _startedAt;
   VideoPlayerController? get video => _video;
@@ -164,6 +179,21 @@ class SlotPlayer extends ChangeNotifier {
     // a player that never reports the end (a share that went away, a file
     // the decoder gave up on).
     next.addListener(_onVideoTick);
+    // A decoder that opens the file and then never shows a frame throws
+    // nothing. Eight seconds after play, a clip that was asked to play and has
+    // not moved is written down, so the screen says so instead of staying
+    // black without a word.
+    _stallTimer?.cancel();
+    _stallTimer = Timer(const Duration(seconds: 8), () {
+      if (_disposed || !identical(_video, next)) return;
+      final value = next.value;
+      if (value.isInitialized &&
+          value.isPlaying &&
+          value.position == Duration.zero &&
+          !value.isCompleted) {
+        _noteError(name, 'الفيديو اتفتح بس مفيش عرض بعد 8 ثواني (الصورة واقفة)');
+      }
+    });
     _videoWatchdog?.cancel();
     _videoWatchdog = Timer(
       next.value.duration + const Duration(seconds: 5),
@@ -199,6 +229,7 @@ class SlotPlayer extends ChangeNotifier {
 
   void _skipBroken(String name, [String reason = '']) {
     if (name.isNotEmpty && reason.isNotEmpty) _errors[name] = reason;
+    if (name.isNotEmpty) _noteError(name, reason);
     _skip(name);
   }
 
@@ -243,6 +274,7 @@ class SlotPlayer extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _stallTimer?.cancel();
     _imageTimer?.cancel();
     _videoWatchdog?.cancel();
     final video = _video;

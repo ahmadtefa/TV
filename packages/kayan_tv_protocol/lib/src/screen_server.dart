@@ -112,6 +112,35 @@ abstract class ScreenServerDelegate {
   void clientConnectionChanged(Map<String, int> connectedClients);
 }
 
+/// One request the screen answered, kept so the screen can show on its own
+/// face what reached it and how it went.
+class RequestNote {
+  const RequestNote({
+    required this.at,
+    required this.method,
+    required this.path,
+    required this.status,
+    this.error = '',
+  });
+
+  final DateTime at;
+  final String method;
+  final String path;
+  final int status;
+
+  /// The refusal text the screen sent back, whole, empty when it said yes.
+  final String error;
+
+  /// 101 is the WebSocket upgrade: the manager opened its window, which is
+  /// not a request to do anything.
+  bool get ok => status == 101 || (status >= 200 && status < 400);
+
+  /// A request that asks the screen to do something: anything but a plain
+  /// read, plus a refused read (a wrong token on a status poll is worth a
+  /// line).
+  bool get isCommand => method != 'GET' || !ok;
+}
+
 /// HTTP + WebSocket server hosted by the reception screen.
 class KayanScreenServer {
   KayanScreenServer({
@@ -139,6 +168,36 @@ class KayanScreenServer {
 
   /// How often expired clients are dropped and the lights are told.
   final Duration sweepEvery;
+
+  /// The last requests, newest last, for the screen's own status line.
+  final List<RequestNote> recent = [];
+
+  /// Called after every recorded request.
+  void Function()? onActivity;
+
+  /// The newest request that asked for something or was refused.
+  RequestNote? get lastCommand {
+    for (var i = recent.length - 1; i >= 0; i--) {
+      if (recent[i].isCommand) return recent[i];
+    }
+    return null;
+  }
+
+  void _record(HttpRequest request, int status, String error) {
+    recent.add(RequestNote(
+      at: DateTime.now(),
+      method: request.method,
+      path: request.uri.path,
+      status: status,
+      error: error,
+    ));
+    if (recent.length > 30) recent.removeAt(0);
+    try {
+      onActivity?.call();
+    } on Object {
+      // A listener that throws must not break the answer.
+    }
+  }
 
   HttpServer? _server;
   final Set<WebSocket> _sockets = {};
@@ -664,9 +723,11 @@ class KayanScreenServer {
     if (!_authorized(request, allowQueryToken: true)) {
       request.response.statusCode = 401;
       await request.response.close();
+      _record(request, 401, 'محتاج ربط بالشاشة الأول (PIN)');
       return;
     }
     final socket = await WebSocketTransformer.upgrade(request);
+    _record(request, 101, '');
     // A screen sits in a shop all day and the manager keeps its window open:
     // without a heartbeat a Wi-Fi access point or a router silently drops the
     // idle connection and the manager shows "not connected" until it
@@ -799,5 +860,7 @@ class KayanScreenServer {
     );
     response.write(jsonEncode(body));
     await response.close();
+    final error = body['error'];
+    _record(request, status, error is String ? error : '');
   }
 }

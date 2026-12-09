@@ -112,6 +112,8 @@ class ScreenView {
     this.beaconLog = const [],
     this.brokenFiles = const [],
     this.brokenReasons = const {},
+    this.healthLine = '',
+    this.healthAlarm = '',
   });
 
   final String storeName;
@@ -229,6 +231,15 @@ class ScreenView {
   /// is visible without opening anything.
   final String volumeSummary;
 
+  /// The always-on line under the picture: the build, the manager link and the
+  /// last command with its time, so a screen that never got the call says so
+  /// on its own face.
+  final String healthLine;
+
+  /// The newest failure, drawn in red beside the line. Empty when nothing has
+  /// gone wrong since the screen started.
+  final String healthAlarm;
+
   /// One line per storage volume, printed in the diagnostics panel behind the
   /// kiosk window.
   final List<String> diagnostics;
@@ -275,6 +286,8 @@ class ScreenView {
     List<String>? beaconLog,
     List<String>? brokenFiles,
     Map<String, String>? brokenReasons,
+    String? healthLine,
+    String? healthAlarm,
     String? storeName,
     String? brandLogoPath,
     bool? headerVisible,
@@ -343,6 +356,8 @@ class ScreenView {
         beaconLog: beaconLog ?? this.beaconLog,
         brokenFiles: brokenFiles ?? this.brokenFiles,
         brokenReasons: brokenReasons ?? this.brokenReasons,
+        healthLine: healthLine ?? this.healthLine,
+        healthAlarm: healthAlarm ?? this.healthAlarm,
       );
 
   static const List<ProductCard> demoProducts = [

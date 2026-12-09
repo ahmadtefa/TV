@@ -76,11 +76,15 @@ class ReceptionScreen extends StatelessWidget {
                   Padding(
                     padding: fullBleed
                         ? EdgeInsets.zero
-                        : const EdgeInsets.fromLTRB(
+                        : EdgeInsets.fromLTRB(
                             KayanDesign.sideMargin,
                             24,
                             KayanDesign.sideMargin,
-                            KayanDesign.bottomMargin,
+                            // The status line sits in the margin's place, so a
+                            // show that filled the screen keeps its height.
+                            view.healthLine.isEmpty
+                                ? KayanDesign.bottomMargin
+                                : 16,
                           ),
                     child: _body(),
                   ),
@@ -134,6 +138,8 @@ class ReceptionScreen extends StatelessWidget {
                   files: view.brokenFiles, reasons: view.brokenReasons),
             if (view.showPairing)
               _PairingStrip(pin: view.pin, address: view.ipLine),
+            if (view.healthLine.isNotEmpty)
+              _HealthStrip(line: view.healthLine, alarm: view.healthAlarm),
             if (showTicker && !view.tickerFloating) _ticker(view),
           ],
         ),
@@ -1323,6 +1329,55 @@ class _BrokenStrip extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// The always-on line under the picture: the build on this screen, whether
+/// the manager is linked to it, and the last command with its time and answer.
+/// A failure gets its own red text beside it. It is drawn whatever the show
+/// says, so the screen can never fail without a word on its own face.
+class _HealthStrip extends StatelessWidget {
+  const _HealthStrip({required this.line, required this.alarm});
+
+  final String line;
+  final String alarm;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = KayanDesign.style(20, color: const Color(0xFFE8E8E8));
+    return Container(
+      height: 30,
+      color: const Color(0xFF1C1C1C),
+      padding: const EdgeInsets.symmetric(horizontal: KayanDesign.sideMargin),
+      child: Row(
+        children: [
+          Flexible(
+            flex: 5,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(line, style: base, maxLines: 1, softWrap: false),
+            ),
+          ),
+          if (alarm.isNotEmpty) ...[
+            const SizedBox(width: 20),
+            Flexible(
+              flex: 3,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  alarm,
+                  style: base.copyWith(color: const Color(0xFFFF8A80)),
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// The bottom strip shown while no office program has paired yet: the six

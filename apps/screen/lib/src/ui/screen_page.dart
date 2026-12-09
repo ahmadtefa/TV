@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../build_info.dart';
+import '../health_line.dart';
 import '../services/screen_service.dart';
 import 'v2/design.dart';
 import 'v2/fonts.dart';
@@ -255,7 +257,17 @@ class _ScreenPageState extends State<ScreenPage> {
       diagnostics: [
         ...service.media.diagnostics,
         if (service.callLine.isNotEmpty) service.callLine,
+        ...service.recentCommands,
       ],
+      healthLine: buildHealthLine(
+        versionCode: installedVersionCode(),
+        managerConnected: service.managerConnected,
+        lastCommand: service.lastCommand,
+      ),
+      healthAlarm: buildAlarmLine(
+        lastCommand: service.lastCommand,
+        playerError: playback.lastPlayerError,
+      ),
       beaconLine: service.beaconLine,
       beaconLog: service.beaconLog,
     );
