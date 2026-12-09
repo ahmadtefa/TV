@@ -74,6 +74,9 @@ class EngineVideo {
     await video._applyMute();
     if (loop) await player.setPlaylistMode(PlaylistMode.loop);
     await player.open(Media(path), play: true);
+    // Again after the file is open: the picture must come up silent without
+    // waiting for anyone to re-send the switch.
+    await video._applyMute();
     video._watchMpvNames(native is NativePlayer ? native : null);
     return video;
   }

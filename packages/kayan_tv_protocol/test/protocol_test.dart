@@ -232,6 +232,14 @@ void main() {
       isFalse,
       reason: 'العميل القديم مش بيبعت الحقل، والصوت بيفضل شغال',
     );
+    // الشاشة بتطبق نسخة معدّلة برقم النسخة، والكتم لازم يعدّي معاها.
+    expect(silent.copyWith(revision: 9).muteVideo, isTrue,
+        reason: 'copyWith بيسيب الكتم زي ما هو');
+    expect(
+      ScreenStatus(muteVideo: true).toJson()['muteVideo'],
+      isTrue,
+      reason: 'الحالة بتقول للمدير إن الشاشة كاتمة',
+    );
   });
 
   test('إلغاء الربط بيمسح التوكن ويطلّع كود جديد', () async {

@@ -1256,6 +1256,9 @@ class PlaylistManifest {
         font: font,
         sentBy: sentBy,
         sentAt: sentAt,
+        // Carried through on purpose: the screen applies a copy with the new
+        // revision, and a flag left behind here is a flag the screen never saw.
+        muteVideo: muteVideo ?? this.muteVideo,
       );
 
   static const PlaylistManifest empty = PlaylistManifest(playlistId: '');
@@ -1399,6 +1402,7 @@ class ScreenStatus {
     this.updatedAt,
     this.nowPlaying = const [],
     this.ring = const RingConfig(),
+    this.muteVideo = false,
   });
 
   final PlayMode mode;
@@ -1418,6 +1422,10 @@ class ScreenStatus {
 
   /// Set while a call is ringing.
   final String? callId;
+
+  /// What the screen is doing about the video's sound right now, so the manager
+  /// can check that its switch arrived instead of guessing.
+  final bool muteVideo;
   final int revision;
   final TickerConfig ticker;
   final String error;
@@ -1460,6 +1468,7 @@ class ScreenStatus {
         'liveFrom': liveFrom,
         'nowPlaying': [for (final item in nowPlaying) item.toJson()],
         'brightness': brightness,
+        'muteVideo': muteVideo,
         'updatedAt': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
       };
 
@@ -1480,6 +1489,7 @@ class ScreenStatus {
               SlotNowPlaying.fromJson(item.cast<String, Object?>()),
         ],
         callId: json['callId'] as String?,
+        muteVideo: json['muteVideo'] as bool? ?? false,
         revision: (json['revision'] as num?)?.toInt() ?? 0,
         ticker: json['ticker'] == null
             ? const TickerConfig(enabled: false)
