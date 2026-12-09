@@ -214,6 +214,18 @@ void main() {
       arrangement: Arrangement.columns,
       brokenFiles: const ['حفل-الافتتاح.mp4', 'عرض-قديم.avi'],
     ),
+    // A screen that has never been paired: the empty content plus the code and
+    // the address at the bottom, which is what the reception sees on day one.
+    '45-first-run-unpaired': both.copyWith(
+      empty: true,
+      products: const [],
+      videos: const [],
+      slots: const [],
+      tickerEnabled: false,
+      pin: '482913',
+      ipLine: '192.168.1.24:47800',
+      showPairing: true,
+    ),
     '01-both': both,
     '02-images-only': imagesOnly,
     '03-videos-only': videosOnly,

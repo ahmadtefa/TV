@@ -43,6 +43,9 @@ class _FakeScreen implements ScreenServerDelegate {
       );
 
   @override
+  Future<String> unpair() async => '654321';
+
+  @override
   Future<void> setBrightness(int percent) async {
     brightness = clampBrightness(percent);
   }

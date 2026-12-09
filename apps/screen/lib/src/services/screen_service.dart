@@ -488,6 +488,15 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   }
 
   @override
+  Future<String> unpair() async {
+    await _settings.clearTokens();
+    _pin = await _settings.resetPin();
+    _server?.pin = _pin;
+    notifyListeners();
+    return _pin;
+  }
+
+  @override
   Future<String?> pair({
     required String pin,
     required String client,

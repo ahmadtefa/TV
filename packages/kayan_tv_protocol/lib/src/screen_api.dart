@@ -67,6 +67,25 @@ class ScreenApi {
     return issued;
   }
 
+  /// Forgets every program paired with this screen and returns the fresh PIN
+  /// it now shows. Only a manager token may do it, and this client's own token
+  /// stops working, so it is dropped here.
+  Future<String> resetPairing() async {
+    final response = await _client
+        .post(
+          _uri('/api/v1/pair/reset'),
+          headers: {
+            ..._headers,
+            'content-type': 'application/json; charset=utf-8',
+          },
+          body: '{}',
+        )
+        .timeout(const Duration(seconds: 10));
+    final body = _decode(response);
+    token = null;
+    return body['pin'] as String? ?? '';
+  }
+
   Future<ScreenStatus> status() async {
     final response = await _client
         .get(_uri('/api/v1/status'), headers: _headers)

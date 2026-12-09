@@ -45,12 +45,22 @@ class _FakeDelegate implements ScreenServerDelegate {
       );
 
   @override
+  String pin = '123456';
+  bool paired = true;
+
+  @override
+  Future<String> unpair() async {
+    paired = false;
+    pin = '654321';
+    return pin;
+  }
+
   Future<String?> pair({
     required String pin,
     required String client,
     required String name,
   }) async =>
-      pin == '123456' ? 'token-$client' : null;
+      pin == this.pin ? 'token-$client' : null;
 
   @override
   Future<void> receiveUpload(String file, Stream<List<int>> data) async {
@@ -189,6 +199,51 @@ void main() {
     expect(decoded.ticker.lines, ['عروض الأسبوع', 'شكراً لتعاملكم معنا']);
     expect(decoded.schedule.single.end, '12:00');
     expect(decoded.sentBy, 'أحمد');
+  });
+
+  test('إلغاء الربط بيمسح التوكن ويطلّع كود جديد', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final manager =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(manager.close);
+    await manager.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    final pin = await manager.resetPairing();
+    expect(pin, '654321');
+    expect(delegate.paired, isFalse);
+
+    await expectLater(manager.status(), throwsA(isA<KayanProtocolException>()));
+
+    final again =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(again.close);
+    final token =
+        await again.pair(pin: '654321', client: 'manager', name: 'برنامج المدير');
+    expect(token, 'token-manager');
+  });
+
+  test('برنامج العرض مش مسموح له يلغي الربط', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final display =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(display.close);
+    await display.pair(pin: '123456', client: 'display', name: 'برنامج العرض');
+
+    await expectLater(
+      display.resetPairing(),
+      throwsA(isA<KayanProtocolException>()),
+    );
+    expect(delegate.paired, isTrue, reason: 'الربط ما اتلغاش');
   });
 
   test('screen rejects a bad PIN and accepts the right one', () async {

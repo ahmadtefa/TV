@@ -70,6 +70,11 @@ class SettingsStore {
 
   List<String> get tokens => _prefs.getStringList(_kTokens) ?? const [];
 
+  /// Forgets every paired program.
+  Future<void> clearTokens() async {
+    await _prefs.remove(_kTokens);
+  }
+
   Future<void> addToken(String token) async {
     if (token.isEmpty) return;
     final list = tokens.toList();

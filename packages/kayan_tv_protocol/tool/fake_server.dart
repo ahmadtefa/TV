@@ -39,12 +39,22 @@ class Fake implements ScreenServerDelegate {
       brightness: brightness);
 
   @override
+  String pin = '123456';
+
+  @override
+  Future<String> unpair() async {
+    pin = '654321';
+    return pin;
+  }
+
   Future<String?> pair({
     required String pin,
     required String client,
     required String name,
   }) async =>
-      pin == '123456' ? '$client-${DateTime.now().microsecondsSinceEpoch}' : null;
+      pin == this.pin
+          ? '$client-${DateTime.now().microsecondsSinceEpoch}'
+          : null;
 
   @override
   Future<void> receiveUpload(String file, Stream<List<int>> data) async {

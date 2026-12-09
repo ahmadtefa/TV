@@ -17,6 +17,10 @@ abstract class ScreenServerDelegate {
     required String name,
   });
 
+  /// Forgets every paired program and gives the screen a fresh PIN, so the
+  /// code shows on the screen again. Returns the new PIN.
+  Future<String> unpair();
+
   /// Stores one uploaded file on the flash drive.
   Future<void> receiveUpload(String file, Stream<List<int>> data);
 
@@ -180,6 +184,9 @@ class KayanScreenServer {
       }
       // Kiosk exit has its own three answers (left kiosk / not in kiosk / not
       // paired as manager), so it is handled before the generic token gate.
+      if (request.method == 'POST' && path == '/api/v1/pair/reset') {
+        return await _handlePairReset(request);
+      }
       if (request.method == 'POST' && path == '/api/v1/kiosk/password') {
         return await _handleKioskPassword(request);
       }
@@ -369,6 +376,34 @@ class KayanScreenServer {
   ///
   /// 200 with the new length, 400 when the password is too short or too long,
   /// 403 for a client that is not the manager, 401 when nobody is paired.
+  /// Forgets every paired program and shows a fresh code on the screen.
+  ///
+  /// Only the manager may do it: it is the one that pairs again straight away.
+  /// The display program would leave the screen with nothing to show.
+  Future<void> _handlePairReset(HttpRequest request) async {
+    final authorized = _authorized(request, allowQueryToken: true);
+    if (!authorized) {
+      return await _json(request, 401, {
+        'error': 'محتاج ربط بالشاشة الأول (PIN)',
+        'fix': 'اربط برنامج المدير بالشاشة بكود الربط ثم أعد المحاولة.',
+      });
+    }
+    if (_clientKind(request) != 'manager') {
+      return await _json(request, 403, {
+        'error': 'إلغاء الربط من برنامج المدير بس',
+        'fix': 'استخدم توكن برنامج المدير (client: "manager") مش برنامج العرض.',
+      });
+    }
+    _noteSeen(request);
+    final fresh = await delegate.unpair();
+    pin = fresh;
+    return await _json(request, 200, {
+      'paired': false,
+      'pin': fresh,
+      'message': 'اتلغى الربط. الشاشة بتعرض كود جديد دلوقتي.',
+    });
+  }
+
   Future<void> _handleKioskPassword(HttpRequest request) async {
     final authorized = _authorized(request, allowQueryToken: true);
     if (!authorized) {
