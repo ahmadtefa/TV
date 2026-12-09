@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'fonts.dart';
+
 /// The identity from spec 709 v2.3, section 3: colours, sizes and the text
 /// styles the screen uses. Everything here is in logical pixels on a
 /// 1710 × 1080 screen watched from 3 to 5 metres.
@@ -31,6 +33,17 @@ class KayanDesign {
 
   static const String font = 'Tajawal';
 
+  /// The family every piece of text on the screen uses: the show's own font
+  /// when the manager names one, the screen's face when it does not. Empty
+  /// means the device font («خط الجهاز»).
+  static String _family = font;
+
+  /// Sets the family for the whole screen. Called once per build from the
+  /// show the manager sent, before any text is drawn.
+  static void useFamily(String family) {
+    _family = family;
+  }
+
   static const double screenWidth = 1710;
   static const double screenHeight = 1080;
   static const double topBarHeight = 88;
@@ -50,12 +63,20 @@ class KayanDesign {
     String? family,
   }) =>
       TextStyle(
-        fontFamily: family ?? font,
+        fontFamily: _fontFamily(family),
         fontSize: size,
         height: height,
         color: color,
         fontWeight: FontWeight.values[(weight ~/ 100 - 1).clamp(0, 8)],
       );
+
+  /// The family to hand to a [TextStyle]: the one asked for, else the show's,
+  /// and null when the device font is wanted.
+  static String? _fontFamily(String? asked) {
+    final chosen = asked ?? _family;
+    if (chosen.isEmpty || chosen == KayanFonts.system) return null;
+    return chosen;
+  }
 
   /// Top bar: the store name at 46 bold on the right, the screen name at 34
   /// on the left.

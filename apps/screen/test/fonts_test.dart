@@ -44,6 +44,15 @@ void main() {
     expect(KayanFonts.textFamily('Cairo'), 'Cairo');
   });
 
+  test('خط العرض بيسري على الشاشة كلها', () {
+    expect(KayanFonts.showFamily('Cairo', 'Tajawal'), 'Cairo');
+    expect(KayanFonts.showFamily('', 'Changa'), 'Changa');
+    expect(KayanFonts.showFamily('', ''), 'Tajawal');
+    expect(KayanFonts.showFamily('خط الجهاز', 'Tajawal'), '');
+    expect(KayanFonts.showFamily('Comic Sans', 'Tajawal'), 'Tajawal',
+        reason: 'اسم غريب بيرجع لخط الشاشة مش لخط عشوائي');
+  });
+
   test('الاسم الغريب بيتقال عليه مش موجود', () {
     expect(KayanFonts.resolve('Comic Sans'), isNull);
     expect(KayanFonts.isMissing('Comic Sans'), isTrue);

@@ -60,6 +60,19 @@ class KayanFonts {
     return _byKey[key(trimmed)] == null;
   }
 
+  /// The family the whole screen draws with for a show: the show's own font
+  /// when it names one, else the ticker's, else the screen's face. An empty
+  /// answer means the device font («خط الجهاز»).
+  static String showFamily(String showFont, String tickerFont) {
+    final asked = showFont.trim().isNotEmpty ? showFont : tickerFont;
+    final resolved = resolve(asked);
+    // A name the screen does not have falls back to its own face, never to an
+    // arbitrary one.
+    if (resolved == null) return fallback;
+    if (resolved == system) return '';
+    return resolved;
+  }
+
   /// The family to hand to a `TextStyle`: null means the device font.
   static String? textFamily(String name) {
     final family = resolve(name);

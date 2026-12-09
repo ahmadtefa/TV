@@ -98,6 +98,12 @@ class _ScreenPageState extends State<ScreenPage> {
     }
     final playback = service.playback;
     final manifest = playback.manifest;
+    // The show's font covers every piece of text on the screen: the store name,
+    // the part titles, the error lines and the ticker. A show that names no
+    // font keeps the screen's own face.
+    final showFont =
+        KayanFonts.showFamily(manifest.font, manifest.ticker.fontFamily);
+    KayanDesign.useFamily(showFont);
     final products = <ProductCard>[
       for (var index = 0; index < playback.images.length; index++)
         ProductCard(
@@ -180,13 +186,13 @@ class _ScreenPageState extends State<ScreenPage> {
       tickerLeftToRight: manifest.ticker.direction == TickerDirection.ltr,
       tickerBackground: manifest.ticker.background,
       tickerColor: manifest.ticker.color,
-      tickerFontFamily: KayanFonts.resolve(
-            manifest.font.trim().isNotEmpty &&
-                    manifest.ticker.fontFamily == TickerConfig.defaultFontFamily
-                ? manifest.font
-                : manifest.ticker.fontFamily,
-          ) ??
-          KayanFonts.fallback,
+      // A ticker that names its own family keeps it; one that does not follows
+      // the show's font like the rest of the screen.
+      tickerFontFamily: manifest.ticker.fontFamily == TickerConfig.defaultFontFamily
+          ? (showFont ?? KayanFonts.fallback)
+          : (KayanFonts.resolve(manifest.ticker.fontFamily) ??
+              showFont ??
+              KayanFonts.fallback),
       tickerFontSize: manifest.ticker.fontSize,
       tickerBold: manifest.ticker.bold,
       tickerSpeed: manifest.ticker.speed,
