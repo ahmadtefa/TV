@@ -15,6 +15,7 @@ class SlotView {
     required this.id,
     this.title = '',
     this.imagePath,
+    this.nextImagePath,
     this.fit = SlotFit.cover,
     this.index = 0,
     this.count = 0,
@@ -28,6 +29,10 @@ class SlotView {
   /// The picture on the flash drive, or null when the part is empty or shows a
   /// video the player owns.
   final String? imagePath;
+
+  /// The picture this part will show next, decoded while this one is on
+  /// screen so the swap does not wait for a decode.
+  final String? nextImagePath;
   final SlotFit fit;
   final int index;
   final int count;
@@ -96,6 +101,7 @@ class ScreenView {
     this.kioskExit = false,
     this.kioskError = false,
     this.storageNote = '',
+    this.frameLine = '',
     this.pin = '',
     this.ipLine = '',
     this.showPairing = false,
@@ -192,6 +198,9 @@ class ScreenView {
   /// storage because no flash drive is plugged in. Never a warning box.
   final String storageNote;
 
+  /// How the screen is really drawing, measured on the device.
+  final String frameLine;
+
   /// The six digits the manager program pairs with.
   final String pin;
 
@@ -247,6 +256,7 @@ class ScreenView {
     bool? kioskExit,
     bool? kioskError,
     String? storageNote,
+    String? frameLine,
     String? pin,
     String? ipLine,
     bool? showPairing,
@@ -312,6 +322,7 @@ class ScreenView {
         kioskExit: kioskExit ?? this.kioskExit,
         kioskError: kioskError ?? this.kioskError,
         storageNote: storageNote ?? this.storageNote,
+        frameLine: frameLine ?? this.frameLine,
         pin: pin ?? this.pin,
         ipLine: ipLine ?? this.ipLine,
         showPairing: showPairing ?? this.showPairing,
@@ -404,6 +415,7 @@ class ScreenView {
   static const String addressLabel = 'عنوان الشاشة';
   static const String brokenTitle = 'ملفات مش بتشتغل على الشاشة';
   static const String diagnosticsTitle = 'أماكن التخزين اللي الشاشة شايفاها';
+  static const String frameTitle = 'حركة الشاشة';
   static const String networkTitle = 'الاتصال والشبكة';
 
   static const String kioskErrorTitle = 'المشكلة: كلمة المرور غير صحيحة.';

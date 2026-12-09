@@ -140,6 +140,12 @@ class _ScreenPageState extends State<ScreenPage> {
               : (playback.titleOf(slot.file!) ?? slot.file!),
           imagePath:
               slot.file == null ? null : _mediaPath(service, slot.file!),
+          nextImagePath: slot.spec.kind != SlotKind.video
+              ? _mediaPath(
+                  service,
+                  slot.spec.fileAt(slot.spec.nextIndex(slot.index)) ?? '',
+                )
+              : null,
           fit: slot.spec.fit,
           index: slot.index,
           count: slot.spec.files.length,
@@ -207,6 +213,7 @@ class _ScreenPageState extends State<ScreenPage> {
       storageNote: service.media.usingFallback
           ? ScreenView.internalStorageNote
           : '',
+      frameLine: service.frames.line,
       pin: service.pin,
       ipLine: '${service.localIp}:$kDefaultHttpPort',
       showPairing: !service.hasPairing,

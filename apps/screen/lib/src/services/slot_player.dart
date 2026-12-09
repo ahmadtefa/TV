@@ -92,12 +92,14 @@ class SlotPlayer extends ChangeNotifier {
     final name = file;
     if (name == null) return;
     _imageTimer?.cancel();
-    await _disposeVideo();
+    _videoWatchdog?.cancel();
     if (_disposed) return;
     // A missing file leaves the part black instead of moving it on: the
     // manager is told which file is missing and the rest of the screen is
     // unaffected.
     if (!fileFor(name).existsSync()) {
+      await _disposeVideo();
+      if (_disposed) return;
       _missing = true;
       _startedAt = DateTime.now();
       onNeedsRedraw?.call();
@@ -107,8 +109,12 @@ class SlotPlayer extends ChangeNotifier {
     _missing = false;
     _startedAt = DateTime.now();
     if (spec.kind == SlotKind.video) {
+      // The video is opened without touching the one on screen: the part keeps
+      // showing the old clip until the new one is ready (see [_openVideo]).
       await _openVideo(name);
     } else {
+      await _disposeVideo();
+      if (_disposed) return;
       _startCurrentImageTimer();
     }
     onNeedsRedraw?.call();
@@ -122,24 +128,37 @@ class SlotPlayer extends ChangeNotifier {
 
   Future<void> _openVideo(String name) async {
     final file = fileFor(name);
-    final controller = VideoPlayerController.file(file);
-    _video = controller;
+    // The old clip stops listening before the new one is prepared, so its end
+    // cannot start a second advance while the new one is still opening.
+    final old = _video;
+    if (old != null) old.removeListener(_onVideoTick);
+    final next = VideoPlayerController.file(file);
     try {
-      await controller.initialize();
-      if (_disposed) return;
-      await controller.setLooping(spec.play == SlotMode.repeat);
-      await controller.play();
-      // A clip that ends is the slot's own cue to move on. The watchdog covers
-      // a player that never reports the end (a share that went away, a file
-      // the decoder gave up on).
-      controller.addListener(_onVideoTick);
-      _videoWatchdog = Timer(
-        controller.value.duration + const Duration(seconds: 5),
-        _advance,
-      );
+      await next.initialize();
+      if (_disposed) {
+        await next.dispose();
+        return;
+      }
+      await next.setLooping(spec.play == SlotMode.repeat);
+      await next.play();
     } on Object {
+      await next.dispose();
       _skipBroken(name);
+      return;
     }
+    // Ready: only now does it replace the clip on screen, and only now is the
+    // old decoder closed. One video decoder runs at a time on the box.
+    _video = next;
+    // A clip that ends is the slot's own cue to move on. The watchdog covers
+    // a player that never reports the end (a share that went away, a file
+    // the decoder gave up on).
+    next.addListener(_onVideoTick);
+    _videoWatchdog?.cancel();
+    _videoWatchdog = Timer(
+      next.value.duration + const Duration(seconds: 5),
+      _advance,
+    );
+    if (old != null && !identical(old, next)) unawaited(old.dispose());
   }
 
   Timer? _videoWatchdog;

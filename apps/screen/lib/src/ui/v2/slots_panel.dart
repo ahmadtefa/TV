@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
+import 'media_image.dart';
 import 'screen_state.dart';
 
 /// The parts of the screen, placed the way the manager asked for.
@@ -140,10 +140,21 @@ class SlotsPanel extends StatelessWidget {
         ),
       );
     } else if (slot.imagePath != null && slot.imagePath!.isNotEmpty) {
-      content = Image.file(
-        File(slot.imagePath!),
-        fit: slot.fit == SlotFit.cover ? BoxFit.cover : BoxFit.contain,
-        errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+      content = LayoutBuilder(
+        builder: (context, constraints) {
+          // Decode to the size of the part on this screen, not the size of the
+          // camera file: a 4000 px photo is 48 MB decoded and a second of
+          // decoding on a weak box, while the part itself is under 1000 px.
+          final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
+          final longest = math.max(constraints.maxWidth, constraints.maxHeight);
+          final target = (longest * dpr).ceil();
+          return MediaImage(
+            path: slot.imagePath!,
+            nextPath: slot.nextImagePath,
+            fit: slot.fit == SlotFit.cover ? BoxFit.cover : BoxFit.contain,
+            cacheWidth: target > 0 ? target : null,
+          );
+        },
       );
     } else {
       content = const SizedBox.shrink();

@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 import 'device_channel.dart';
+import 'frame_stats.dart';
 import 'live_service.dart';
 import 'media_store.dart';
 import 'playback.dart';
@@ -117,6 +118,9 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   /// The bell behind a manager call.
   late final RingService bell = RingService(_device.invoke);
 
+  /// What the screen is really drawing, for the kiosk window.
+  final FrameStats frames = FrameStats();
+
   Future<void> start() async {
     if (_started) return;
     _started = true;
@@ -202,6 +206,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
       _bootError = '\u0645\u0634 \u0643\u0644\u0645\u0629 \u0641\u064a \u0627\u0644\u0625\u0634\u0627\u0631\u0629: $error';
     }
 
+    frames.start();
     _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) => _publishStatus());
     _usbTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkUsb());
     _powerTimer = Timer.periodic(const Duration(seconds: 30), (_) => _applyPowerSchedule());
@@ -237,9 +242,13 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
 
   void _onPlaybackChanged() => notifyListeners();
 
+  /// Tells the manager program what the screen is doing, twice a minute.
+  ///
+  /// Deliberately no `notifyListeners()`: the screen does not change when this
+  /// runs, and rebuilding the whole screen every two seconds dropped a frame
+  /// in the middle of the ticker's movement on a slow box.
   Future<void> _publishStatus() async {
     _server?.broadcast(ScreenEvent(ScreenEvent.status, status.toJson()));
-    notifyListeners();
   }
 
   Future<void> _checkUsb() async {
@@ -572,6 +581,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
 
   @override
   void dispose() {
+    frames.stop();
     _statusTimer?.cancel();
     _powerTimer?.cancel();
     _usbTimer?.cancel();

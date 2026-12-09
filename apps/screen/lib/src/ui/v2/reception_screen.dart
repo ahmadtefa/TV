@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import 'design.dart';
 import 'screen_state.dart';
+import 'media_image.dart';
 import 'slots_panel.dart';
 
 /// The reception screen exactly as spec 709 v2.3 describes it: a top bar, a
@@ -101,6 +102,7 @@ class ReceptionScreen extends StatelessWidget {
                       pin: view.pin,
                       address: view.ipLine,
                       diagnostics: view.diagnostics,
+                      frameLine: view.frameLine,
                       beaconLog: view.beaconLog,
                       onEnter: onKioskEnter,
                       onCancel: onKioskCancel,
@@ -444,11 +446,20 @@ class _ProductTile extends StatelessWidget {
                   aspectRatio: 1,
                   child: product.imagePath == null
                       ? ColoredBox(color: product.tone)
-                      : Image.file(
-                          File(product.imagePath!),
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stack) =>
-                              ColoredBox(color: product.tone),
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            // The tile is small on screen, so the picture is
+                            // decoded at the tile's size, not the camera's.
+                            final dpr =
+                                MediaQuery.maybeOf(context)?.devicePixelRatio ??
+                                    1.0;
+                            final target = (constraints.maxWidth * dpr).ceil();
+                            return MediaImage(
+                              path: product.imagePath!,
+                              fit: BoxFit.cover,
+                              cacheWidth: target > 0 ? target : null,
+                            );
+                          },
                         ),
                 ),
               ),
@@ -784,13 +795,20 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                         child: child,
                       );
                     },
+                    // The letters are painted once into their own layer and
+                    // only the layer is moved afterwards. Without this the
+                    // text, its two blurred shadows included, was painted
+                    // again on every frame, which is what made the line
+                    // stutter on a slow box.
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Text(
-                        widget.text,
-                        style: style,
-                        maxLines: 1,
-                        softWrap: false,
+                      child: RepaintBoundary(
+                        child: Text(
+                          widget.text,
+                          style: style,
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
                       ),
                     ),
                   ),
@@ -1031,6 +1049,7 @@ class _KioskExitWindow extends StatelessWidget {
     this.pin = '',
     this.address = '',
     this.diagnostics = const [],
+    this.frameLine = '',
     this.beaconLog = const [],
     this.onEnter,
     this.onCancel,
@@ -1046,6 +1065,9 @@ class _KioskExitWindow extends StatelessWidget {
 
   /// One line per storage volume the screen can see, with its path.
   final List<String> diagnostics;
+
+  /// Frames a second and dropped frames, measured on this device.
+  final String frameLine;
 
   /// The network lines: where the discovery signal goes and what arrived.
   final List<String> beaconLog;
@@ -1112,6 +1134,15 @@ class _KioskExitWindow extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 14),
+              if (frameLine.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(ScreenView.frameTitle, style: KayanDesign.small),
+                const SizedBox(height: 6),
+                Text(
+                  frameLine,
+                  style: KayanDesign.style(21, color: KayanDesign.secondary),
+                ),
+              ],
               Text(ScreenView.diagnosticsTitle, style: KayanDesign.small),
               const SizedBox(height: 6),
               for (final line in diagnostics)
