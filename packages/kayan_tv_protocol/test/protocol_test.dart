@@ -44,7 +44,6 @@ class _FakeDelegate implements ScreenServerDelegate {
         revision: lastManifest?.revision ?? 0,
       );
 
-  @override
   String pin = '123456';
   bool paired = true;
 
@@ -55,6 +54,7 @@ class _FakeDelegate implements ScreenServerDelegate {
     return pin;
   }
 
+  @override
   Future<String?> pair({
     required String pin,
     required String client,

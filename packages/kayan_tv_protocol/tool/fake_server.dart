@@ -38,7 +38,6 @@ class Fake implements ScreenServerDelegate {
       revision: 1,
       brightness: brightness);
 
-  @override
   String pin = '123456';
 
   @override
@@ -47,6 +46,7 @@ class Fake implements ScreenServerDelegate {
     return pin;
   }
 
+  @override
   Future<String?> pair({
     required String pin,
     required String client,
