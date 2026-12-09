@@ -239,6 +239,43 @@ void main() {
     expect(token, 'token-manager');
   });
 
+  test('المدير اللي بيبعت ping بتوكنه بيبان متصل، والسكوت الطويل بيطفي النور',
+      () async {
+    final delegate = _FakeDelegate(device);
+    final server = KayanScreenServer(
+      delegate: delegate,
+      port: device.port,
+      pin: '123456',
+      seenWindow: const Duration(milliseconds: 400),
+      sweepEvery: const Duration(milliseconds: 100),
+    );
+    await server.start();
+    addTearDown(server.stop);
+
+    final manager =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(manager.close);
+    final token = await manager.pair(
+        pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    final client = HttpClient();
+    addTearDown(client.close);
+    Future<void> ping() async {
+      final request = await client.getUrl(Uri.parse(
+          'http://127.0.0.1:${device.port}/api/v1/ping?token=$token'));
+      final response = await request.close();
+      await response.drain<void>();
+    }
+
+    // الربط نفسه بيسجّل المدير، فلما يسكت أطول من المدة النور يطفي.
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    expect(delegate.clients, 0);
+
+    await ping();
+    expect(delegate.clients, 1,
+        reason: 'ping بتوكن المدير معناه المدير لسه موجود، مش غير متصل');
+  });
+
   test('المدير بيقرأ تشخيص الشاشة ويعرضه على التلفزيون', () async {
     final delegate = _FakeDelegate(device);
     final server =

@@ -147,7 +147,7 @@ class KayanScreenServer {
     required this.delegate,
     this.port = kDefaultHttpPort,
     this.pin = '',
-    this.seenWindow = const Duration(seconds: 30),
+    this.seenWindow = const Duration(minutes: 2),
     this.sweepEvery = const Duration(seconds: 5),
   });
 
@@ -161,9 +161,12 @@ class KayanScreenServer {
   /// request. The manager program sends files and reads the status over plain
   /// HTTP and only holds the event socket while its window is open, so a light
   /// that waited for a socket would say "not connected" while the screen is
-  /// busy receiving a show from that same manager. Thirty seconds keeps the
-  /// light honest without flickering: a manager that closed its window is red
-  /// on the next sweep, and one that is only sending files stays green.
+  /// busy receiving a show from that same manager.
+  ///
+  /// Two minutes, not thirty seconds: a manager that sends one command and then
+  /// sits quiet is still there, and a screen in a shop that turned its own line
+  /// red a few seconds after a command that worked reads as a fault. The light
+  /// goes out on its own after two full minutes with no word at all.
   final Duration seenWindow;
 
   /// How often expired clients are dropped and the lights are told.
@@ -267,9 +270,11 @@ class KayanScreenServer {
         return;
       }
       if (request.method == 'GET' && path == '/api/v1/info') {
+        _noteSeenIfKnown(request);
         return await _json(request, 200, {'device': delegate.device.toJson()});
       }
       if (request.method == 'GET' && path == '/api/v1/ping') {
+        _noteSeenIfKnown(request);
         return await _json(
             request, 200, {'ok': true, 'protocol': kProtocolVersion});
       }
@@ -807,13 +812,27 @@ class KayanScreenServer {
   }
 
   String _clientKind(HttpRequest request) {
+    final token = _tokenOf(request);
+    return token.isEmpty ? 'client' : _kindFromToken(token);
+  }
+
+  /// The token the caller presented, from the header or the query string.
+  String _tokenOf(HttpRequest request) {
     final header = request.headers.value(HttpHeaders.authorizationHeader) ?? '';
-    if (header.startsWith('Bearer ')) {
-      return _kindFromToken(header.substring(7).trim());
-    }
+    if (header.startsWith('Bearer ')) return header.substring(7).trim();
     final query = request.uri.queryParameters['token'];
-    if (query != null && query.isNotEmpty) return _kindFromToken(query);
-    return 'client';
+    return query == null ? '' : query.trim();
+  }
+
+  /// Counts a caller we already know as in touch, on the two open routes that
+  /// are answered before the token gate. The manager pings and asks for the
+  /// device before it sends anything, and without this a manager that is only
+  /// pinging reads as "not connected" on the screen's own line.
+  void _noteSeenIfKnown(HttpRequest request) {
+    final token = _tokenOf(request);
+    if (token.isEmpty || !_tokens.contains(token)) return;
+    _lastSeen[_kindFromToken(token)] = DateTime.now();
+    _publishClients();
   }
 
   /// Which client a token belongs to. Pairing records it; a token restored

@@ -166,7 +166,10 @@ class _ScreenPageState extends State<ScreenPage> {
             ? 'المشغل: مفتحش — الملف مش على الفلاشة'
             : 'المشغل: مفتحش لحد دلوقتي');
       } else {
-        final codec = video.codec.isEmpty ? 'الكودك مش معروف' : video.codec;
+        // The codec mpv names, or the container with the pixel format when it
+        // names none: never a label the screen made up.
+        final codec =
+            video.codecLabel.isEmpty ? 'الكودك مش معروف' : video.codecLabel;
         lines.add('المشغل: فتح · $codec · ${video.width ?? '?'}×'
             '${video.height ?? '?'} · ${_clock(video.duration)} · '
             'الموضع ${_clock(video.position)}');
@@ -189,7 +192,7 @@ class _ScreenPageState extends State<ScreenPage> {
     final playing = videoSlots.isEmpty ? null : videoSlots.first.video;
     final summary = playing == null
         ? 'الفيديو لسه مفتحش'
-        : 'الفيديو شغال: ${playing.codec.isEmpty ? 'كودك مش معروف' : playing.codec}'
+        : 'الفيديو شغال: ${playing.codecLabel.isEmpty ? 'كودك مش معروف' : playing.codecLabel}'
             ' · ${playing.width ?? '?'}×${playing.height ?? '?'}'
             ' · الموضع ${_clock(playing.position)}'
             ' · ${EngineVideo.engineName} سوفتوير';
