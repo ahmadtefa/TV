@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
 import 'device_channel.dart';
+import 'video_check.dart';
 
 /// Keeps the media on the USB flash drive that stays plugged into the screen.
 ///
@@ -181,6 +182,12 @@ class MediaStore extends ChangeNotifier {
     } finally {
       await sink.close();
     }
+    try {
+      await VideoCheck.check(partial, name);
+    } on MediaRejected {
+      await partial.delete();
+      rethrow;
+    }
     await partial.rename('${incoming.path}/$name');
   }
 
@@ -200,6 +207,7 @@ class MediaStore extends ChangeNotifier {
       final target = File('${media.path}/${item.file}');
       final source = File('${incoming.path}/${item.file}');
       if (await source.exists()) {
+        await VideoCheck.check(source, item.file);
         if (await target.exists()) await target.delete();
         await source.rename(target.path);
         saved.add(item.file);

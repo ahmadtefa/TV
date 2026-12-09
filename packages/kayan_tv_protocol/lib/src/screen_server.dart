@@ -4,6 +4,33 @@ import 'dart:io';
 
 import 'models.dart';
 
+/// A file the screen will not take, with the reason named. [code] is one of
+/// `codec`, `tenBit`, `size`, `container`, `unreadable`.
+class MediaRejected implements Exception {
+  const MediaRejected({
+    required this.file,
+    required this.code,
+    required this.reason,
+    required this.fix,
+  });
+
+  final String file;
+  final String code;
+  final String reason;
+  final String fix;
+
+  Map<String, Object?> toJson() => {
+        'ok': false,
+        'error': reason,
+        'code': code,
+        'file': file,
+        'fix': fix,
+      };
+
+  @override
+  String toString() => reason;
+}
+
 /// What the screen app must provide to the server.
 abstract class ScreenServerDelegate {
   KayanDevice get device;
@@ -345,6 +372,12 @@ class KayanScreenServer {
         return await _json(request, 200, {'ok': true});
       }
       return await _json(request, 404, {'error': 'مسار غير معروف: $path'});
+    } on MediaRejected catch (rejected) {
+      try {
+        return await _json(request, 422, rejected.toJson());
+      } on StateError {
+        return;
+      }
     } catch (error) {
       try {
         return await _json(request, 500, {'error': '$error'});
