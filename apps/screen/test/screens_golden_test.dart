@@ -346,6 +346,15 @@ void main() {
       tickerColor: '#FFFFFF',
       tickerFontSize: 32,
     ),
+    // An opaque bar too narrow for the label drops it, so the text still shows.
+    '48-ticker-narrow-opaque': both.copyWith(
+      tickerX: 0.52,
+      tickerY: 0.08,
+      tickerWidth: 0.08,
+      tickerBackground: '#111111',
+      tickerColor: '#FFFFFF',
+      tickerFontSize: 32,
+    ),
     '19-brand-name': both.copyWith(storeName: 'شركة النور للتجارة'),
     // ملء الشاشة: الشريط العلوي وشريط الحالة مخفيين، والمحتوى واخد المكان كله.
     '20-header-hidden': both.copyWith(headerVisible: false),

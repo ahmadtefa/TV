@@ -50,6 +50,22 @@ class KayanDesign {
   static const double statusBarHeight = 46;
   static const double tickerHeight = 64;
 
+  /// The empty space between the «إعلانات» label and the moving text.
+  static const double tickerLabelGap = 20;
+
+  /// The space the moving text has on an opaque bar: the bar, less the
+  /// padding on both sides, the label and the gap. Never below zero.
+  static double tickerViewport(double barWidth, double labelWidth) {
+    final room = barWidth - 2 * sideMargin - labelWidth - tickerLabelGap;
+    return room < 0 ? 0 : room;
+  }
+
+  /// True when an opaque bar has room for the label and still leaves the text
+  /// somewhere to travel. When it does not, the bar drops the label and uses
+  /// the slim padding, so the text still shows.
+  static bool tickerLabelFits(double barWidth, double labelWidth) =>
+      tickerViewport(barWidth, labelWidth) > 0;
+
   /// A slim strip: the text height plus a little air, not a fixed 64 px band.
   /// Whole pixels, so the column is never a fraction short.
   static double tickerBarHeight(num fontSize) {

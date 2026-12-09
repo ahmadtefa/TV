@@ -130,7 +130,8 @@ class ReceptionScreen extends StatelessWidget {
               ),
             ),
             if (view.brokenFiles.isNotEmpty)
-              _BrokenStrip(files: view.brokenFiles, reasons: view.brokenReasons),
+              _BrokenStrip(
+                  files: view.brokenFiles, reasons: view.brokenReasons),
             if (view.showPairing)
               _PairingStrip(pin: view.pin, address: view.ipLine),
             if (showTicker && !view.tickerFloating) _ticker(view),
@@ -742,91 +743,104 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
     // Whole pixels: a fractional height leaves the column a fraction short and
     // Flutter paints an overflow stripe over the ticker.
     final height = KayanDesign.tickerBarHeight(widget.fontSize);
-    return Container(
-      height: height,
-      color:
-          widget.transparent ? null : KayanDesign.colorFrom(widget.background),
-      padding: EdgeInsets.symmetric(
-        horizontal: widget.transparent ? 16 : KayanDesign.sideMargin,
-      ),
-      child: Row(
-        children: [
-          if (!widget.transparent) ...[
-            Text(
-              ScreenView.tickerLabel,
-              style: KayanDesign.tickerLabel.copyWith(color: style.color),
-            ),
-            const SizedBox(width: 20),
-          ],
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // The line has to cross the whole strip and its own width, so
-                // the wait between passes is the width plus the text, not a
-                // guessed multiple of the strip.
-                final painter = TextPainter(
-                  text: TextSpan(text: widget.text, style: style),
-                  textDirection: TextDirection.rtl,
-                  maxLines: 1,
-                )..layout();
-                final textWidth = painter.width;
-                final travel = constraints.maxWidth + textWidth;
-                final duration = Duration(
-                  milliseconds: (travel / widget.speed * 1000)
-                      .round()
-                      .clamp(1000, 600000),
-                );
-                if (_controller.duration != duration) {
-                  _controller.duration = duration;
-                }
-                return ClipRect(
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, child) {
-                      // Right to left starts at the right edge and walks out;
-                      // left to right starts off the left edge and comes in.
-                      // The line enters from the far edge and leaves past the
-                      // other one, so no pass ever leaves the strip empty for
-                      // longer than the line itself. The phase starts the line
-                      // fully inside, so the strip is never blank on the first
-                      // frame after a change.
-                      final phase = (widget.leftToRight
-                              ? textWidth
-                              : constraints.maxWidth) /
-                          travel;
-                      final progress = (_controller.value + phase) % 1.0;
-                      final offset = widget.leftToRight
-                          ? -textWidth + progress * travel
-                          : constraints.maxWidth - progress * travel;
-                      return Transform.translate(
-                        offset: Offset(offset, 0),
-                        child: child,
-                      );
-                    },
-                    // The letters are painted once into their own layer and
-                    // only the layer is moved afterwards. Without this the
-                    // text, its two blurred shadows included, was painted
-                    // again on every frame, which is what made the line
-                    // stutter on a slow box.
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: RepaintBoundary(
-                        child: Text(
-                          widget.text,
-                          style: style,
-                          maxLines: 1,
-                          softWrap: false,
+    final labelStyle = KayanDesign.tickerLabel.copyWith(color: style.color);
+    final labelWidth = (TextPainter(
+      text: TextSpan(text: ScreenView.tickerLabel, style: labelStyle),
+      textDirection: TextDirection.rtl,
+      maxLines: 1,
+    )..layout())
+        .width;
+    return LayoutBuilder(builder: (context, bar) {
+      // A bar too narrow for the label would leave the text no room at all, so
+      // it drops the label and the gap and takes the slim padding.
+      final showLabel = !widget.transparent &&
+          (!bar.hasBoundedWidth ||
+              KayanDesign.tickerLabelFits(bar.maxWidth, labelWidth));
+      return Container(
+        height: height,
+        color: widget.transparent
+            ? null
+            : KayanDesign.colorFrom(widget.background),
+        padding: EdgeInsets.symmetric(
+          horizontal: showLabel ? KayanDesign.sideMargin : 16,
+        ),
+        child: Row(
+          children: [
+            if (showLabel) ...[
+              Text(ScreenView.tickerLabel, style: labelStyle),
+              const SizedBox(width: KayanDesign.tickerLabelGap),
+            ],
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // The line has to cross the whole strip and its own width, so
+                  // the wait between passes is the width plus the text, not a
+                  // guessed multiple of the strip.
+                  final painter = TextPainter(
+                    text: TextSpan(text: widget.text, style: style),
+                    textDirection: TextDirection.rtl,
+                    maxLines: 1,
+                  )..layout();
+                  final textWidth = painter.width;
+                  final viewport =
+                      constraints.maxWidth < 0 ? 0.0 : constraints.maxWidth;
+                  final travel = viewport + textWidth < 1 ? 1.0 : viewport + textWidth;
+                  final duration = Duration(
+                    milliseconds: (travel / widget.speed * 1000)
+                        .round()
+                        .clamp(1000, 600000),
+                  );
+                  if (_controller.duration != duration) {
+                    _controller.duration = duration;
+                  }
+                  return ClipRect(
+                    child: AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) {
+                        // Right to left starts at the right edge and walks out;
+                        // left to right starts off the left edge and comes in.
+                        // The line enters from the far edge and leaves past the
+                        // other one, so no pass ever leaves the strip empty for
+                        // longer than the line itself. The phase starts the line
+                        // fully inside, so the strip is never blank on the first
+                        // frame after a change.
+                        final phase =
+                            (widget.leftToRight ? textWidth : viewport) /
+                                travel;
+                        final progress = (_controller.value + phase) % 1.0;
+                        final offset = widget.leftToRight
+                            ? -textWidth + progress * travel
+                            : viewport - progress * travel;
+                        return Transform.translate(
+                          offset: Offset(offset, 0),
+                          child: child,
+                        );
+                      },
+                      // The letters are painted once into their own layer and
+                      // only the layer is moved afterwards. Without this the
+                      // text, its two blurred shadows included, was painted
+                      // again on every frame, which is what made the line
+                      // stutter on a slow box.
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: RepaintBoundary(
+                          child: Text(
+                            widget.text,
+                            style: style,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -1120,8 +1134,8 @@ class _DiagnosticsWindow extends StatelessWidget {
                         entry.value.isEmpty
                             ? entry.key
                             : '${entry.key}: ${entry.value}',
-                        style: KayanDesign.style(18,
-                            color: KayanDesign.secondary),
+                        style:
+                            KayanDesign.style(18, color: KayanDesign.secondary),
                       ),
                     ),
                   ),
