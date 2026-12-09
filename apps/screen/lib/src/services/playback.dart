@@ -118,6 +118,17 @@ class PlaybackController extends ChangeNotifier {
     return out.toList();
   }
 
+  /// Why each broken file failed, the player's own text, once per file.
+  Map<String, String> get brokenReasons {
+    final out = <String, String>{};
+    for (final slot in _slots) {
+      slot.brokenReasons.forEach((name, reason) {
+        if (reason.isNotEmpty || !out.containsKey(name)) out[name] = reason;
+      });
+    }
+    return out;
+  }
+
   /// Every part, for the status the manager reads.
   List<SlotNowPlaying> nowPlaying() => [
         for (final slot in _slots)

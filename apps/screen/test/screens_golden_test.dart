@@ -213,6 +213,25 @@ void main() {
       slots: parts(count: 2, fit: SlotFit.contain),
       arrangement: Arrangement.columns,
       brokenFiles: const ['حفل-الافتتاح.mp4', 'عرض-قديم.avi'],
+      brokenReasons: const {
+        'حفل-الافتتاح.mp4':
+            'MediaCodecVideoRenderer error, format_supported=NO_EXCEEDS_CAPABILITIES',
+        'عرض-قديم.avi': '',
+      },
+    ),
+    // The same failure in the diagnostics panel, with the player's whole text.
+    '47-diagnostics-broken': both.copyWith(
+      slots: parts(count: 2, fit: SlotFit.contain),
+      arrangement: Arrangement.columns,
+      showDiagnostics: true,
+      frameLine: 'إطارات: 58/ث — 3 ساقطة آخر دقيقة — أسوأ فريم 41 مللي — ذاكرة: 212 ميجا',
+      brokenFiles: const ['BB.mp4'],
+      brokenReasons: const {
+        'BB.mp4':
+            'VideoError: Video player had error androidx.media3.exoplayer.ExoPlaybackException: '
+                'MediaCodecVideoRenderer error, index=0, format=Format(1, video/hevc, 3840x2160), '
+                'format_supported=NO_EXCEEDS_CAPABILITIES',
+      },
     ),
     // A screen that has never been paired: the empty content plus the code and
     // the address at the bottom, which is what the reception sees on day one.

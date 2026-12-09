@@ -524,6 +524,10 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         'freeBytes': media.freeBytes,
         'totalBytes': media.totalBytes,
         'nowTitle': status.nowTitle,
+        'brokenFiles': [
+          for (final entry in playback.brokenReasons.entries)
+            {'file': entry.key, 'error': entry.value}
+        ],
         'nowPlaying': [
           for (final slot in playback.slots) slot.nowPlaying().toJson()
         ],

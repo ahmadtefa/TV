@@ -250,6 +250,7 @@ class _ScreenPageState extends State<ScreenPage> {
       ipLine: '${service.localIp}:$kDefaultHttpPort',
       showPairing: !service.hasPairing,
       brokenFiles: playback.brokenFiles,
+      brokenReasons: playback.brokenReasons,
       volumeSummary: service.media.volumeSummary,
       diagnostics: service.media.diagnostics,
       beaconLine: service.beaconLine,

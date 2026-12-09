@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 import 'package:video_player/video_player.dart';
 
@@ -33,6 +34,9 @@ class SlotPlayer extends ChangeNotifier {
   VideoPlayerController? _video;
   bool _disposed = false;
   final Set<String> _skipped = {};
+
+  /// The player's own error text for each file that failed, as it came.
+  final Map<String, String> _errors = {};
   bool _missing = false;
 
   int get index => _index;
@@ -51,6 +55,11 @@ class SlotPlayer extends ChangeNotifier {
   /// Files this part gave up on: the player refused them, or they broke while
   /// playing. The screen names them instead of staying silently black.
   List<String> get brokenFiles => _skipped.toList();
+
+  /// Why each broken file failed: the real exception text, whole. A file with
+  /// no text (an older failure path) maps to an empty string.
+  Map<String, String> get brokenReasons =>
+      {for (final name in _skipped) name: _errors[name] ?? ''};
 
   /// How far the current item got, in milliseconds.
   int get positionMs {
@@ -141,9 +150,11 @@ class SlotPlayer extends ChangeNotifier {
       }
       await next.setLooping(spec.play == SlotMode.repeat);
       await next.play();
-    } on Object {
+    } on Object catch (error) {
+      final reason = describePlayerError(error);
+      debugPrint('video $name failed: $reason');
       await next.dispose();
-      _skipBroken(name);
+      _skipBroken(name, reason);
       return;
     }
     // Ready: only now does it replace the clip on screen, and only now is the
@@ -168,7 +179,10 @@ class SlotPlayer extends ChangeNotifier {
     if (video == null || !video.value.isInitialized) return;
     if (video.value.isCompleted || video.value.hasError) {
       if (video.value.hasError) {
-        _skipBroken(file ?? '');
+        _skipBroken(
+          file ?? '',
+          video.value.errorDescription ?? 'خطأ في المشغّل وقت التشغيل',
+        );
         return;
       }
       _advance();
@@ -183,7 +197,8 @@ class SlotPlayer extends ChangeNotifier {
     unawaited(_openCurrent());
   }
 
-  void _skipBroken(String name) {
+  void _skipBroken(String name, [String reason = '']) {
+    if (name.isNotEmpty && reason.isNotEmpty) _errors[name] = reason;
     _skip(name);
   }
 
@@ -238,4 +253,50 @@ class SlotPlayer extends ChangeNotifier {
     }
     super.dispose();
   }
+}
+
+/// The player's error as text: a platform error keeps its code and message,
+/// anything else keeps its own description. Whole, never cut.
+String describePlayerError(Object error) {
+  if (error is PlatformException) {
+    final message = error.message ?? '';
+    final details = error.details == null ? '' : '\n${error.details}';
+    return '${error.code}: $message$details'.trim();
+  }
+  final text = error.toString().trim();
+  return text.isEmpty ? error.runtimeType.toString() : text;
+}
+
+/// One short line for the red bar. A known failure gets a plain name; an
+/// unknown one gets its error code, or its first line when that line is short.
+/// The whole text is always in the diagnostics window, so nothing is lost.
+String shortPlayerError(String reason) {
+  final lower = reason.toLowerCase();
+  if (lower.trim().isEmpty) return '';
+  if (lower.contains('hevc') || lower.contains('h265')) {
+    return 'HEVC مش مدعوم';
+  }
+  if (lower.contains('exceeds_capabilities')) {
+    return 'أكبر من قدرة الشاشة';
+  }
+  if (lower.contains('unsupported') || lower.contains('unrecognized')) {
+    return 'صيغة غير مدعومة';
+  }
+  if (lower.contains('audio') && lower.contains('decoder')) {
+    return 'الصوت مش مدعوم';
+  }
+  if (lower.contains('filenotfound') || lower.contains('source error')) {
+    return 'الملف مش مقروء';
+  }
+  if (lower.contains('decoder') || lower.contains('mediacodec')) {
+    return 'الشاشة مش قادرة تفك الفيديو';
+  }
+  for (final line in reason.split('\n')) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) continue;
+    if (trimmed.length <= 60) return trimmed;
+    final colon = trimmed.indexOf(':');
+    return colon > 0 && colon <= 40 ? trimmed.substring(0, colon) : 'فشل التشغيل';
+  }
+  return '';
 }

@@ -111,6 +111,7 @@ class ScreenView {
     this.beaconLine = '',
     this.beaconLog = const [],
     this.brokenFiles = const [],
+    this.brokenReasons = const {},
   });
 
   final String storeName;
@@ -220,6 +221,9 @@ class ScreenView {
   /// cannot decode is visible instead of leaving its part black.
   final List<String> brokenFiles;
 
+  /// The player's own error text for each broken file.
+  final Map<String, String> brokenReasons;
+
   /// A short line in the status bar with how many storage places the screen
   /// can see, so a flash drive that Android mounts but the app cannot write to
   /// is visible without opening anything.
@@ -270,6 +274,7 @@ class ScreenView {
     String? beaconLine,
     List<String>? beaconLog,
     List<String>? brokenFiles,
+    Map<String, String>? brokenReasons,
     String? storeName,
     String? brandLogoPath,
     bool? headerVisible,
@@ -337,6 +342,7 @@ class ScreenView {
         beaconLine: beaconLine ?? this.beaconLine,
         beaconLog: beaconLog ?? this.beaconLog,
         brokenFiles: brokenFiles ?? this.brokenFiles,
+        brokenReasons: brokenReasons ?? this.brokenReasons,
       );
 
   static const List<ProductCard> demoProducts = [

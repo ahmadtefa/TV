@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import '../../services/slot_player.dart' show shortPlayerError;
 import 'design.dart';
 import 'screen_state.dart';
 import 'media_image.dart';
@@ -107,6 +108,7 @@ class ReceptionScreen extends StatelessWidget {
                     _DiagnosticsWindow(
                       frameLine: view.frameLine,
                       diagnostics: view.diagnostics,
+                      brokenReasons: view.brokenReasons,
                       volumeSummary: view.volumeSummary,
                       storageNote: view.storageNote,
                       address: view.ipLine,
@@ -128,7 +130,7 @@ class ReceptionScreen extends StatelessWidget {
               ),
             ),
             if (view.brokenFiles.isNotEmpty)
-              _BrokenStrip(files: view.brokenFiles),
+              _BrokenStrip(files: view.brokenFiles, reasons: view.brokenReasons),
             if (view.showPairing)
               _PairingStrip(pin: view.pin, address: view.ipLine),
             if (showTicker && !view.tickerFloating) _ticker(view),
@@ -1057,6 +1059,7 @@ class _DiagnosticsWindow extends StatelessWidget {
   const _DiagnosticsWindow({
     required this.frameLine,
     required this.diagnostics,
+    this.brokenReasons = const {},
     this.volumeSummary = '',
     this.storageNote = '',
     this.address = '',
@@ -1065,6 +1068,7 @@ class _DiagnosticsWindow extends StatelessWidget {
 
   final String frameLine;
   final List<String> diagnostics;
+  final Map<String, String> brokenReasons;
   final String volumeSummary;
   final String storageNote;
   final String address;
@@ -1103,6 +1107,25 @@ class _DiagnosticsWindow extends StatelessWidget {
                     style: KayanDesign.style(21, color: KayanDesign.secondary),
                   ),
                 ),
+              if (brokenReasons.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(ScreenView.brokenTitle,
+                    style: KayanDesign.style(21, weight: 700)),
+                for (final entry in brokenReasons.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        entry.value.isEmpty
+                            ? entry.key
+                            : '${entry.key}: ${entry.value}',
+                        style: KayanDesign.style(18,
+                            color: KayanDesign.secondary),
+                      ),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 12),
               Text(
                 '${ScreenView.pairingTitle}: ${pin.isEmpty ? '—' : pin} · '
@@ -1251,9 +1274,16 @@ class _KioskExitWindow extends StatelessWidget {
 /// The strip that names the files this screen could not play, so a broken
 /// video is visible instead of leaving its part black with no explanation.
 class _BrokenStrip extends StatelessWidget {
-  const _BrokenStrip({required this.files});
+  const _BrokenStrip({required this.files, this.reasons = const {}});
 
   final List<String> files;
+  final Map<String, String> reasons;
+
+  /// `name — reason` for a file with a known reason, the bare name otherwise.
+  String _line(String file) {
+    final reason = shortPlayerError(reasons[file] ?? '');
+    return reason.isEmpty ? file : '$file — $reason';
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1272,7 +1302,7 @@ class _BrokenStrip extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                files.join('، '),
+                files.map(_line).join('\n'),
                 style: KayanDesign.style(22, color: const Color(0xFFFFFFFF)),
               ),
             ),
