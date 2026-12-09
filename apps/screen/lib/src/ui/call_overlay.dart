@@ -87,7 +87,7 @@ class _CallOverlayState extends State<CallOverlay> with SingleTickerProviderStat
             ),
             const SizedBox(height: 40),
             Text(
-              'المدير بيسأل على السكرتيرة',
+              'المدير بينادي عليك',
               style: const TextStyle(
                 fontSize: 46,
                 fontWeight: FontWeight.w700,
