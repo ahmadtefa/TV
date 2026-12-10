@@ -174,14 +174,21 @@ class PlaybackController extends ChangeNotifier {
   Future<void> _restart() async {
     await _closeSlots();
     final specs = _manifest.effectiveSlots;
-    _slots = [
-      for (final spec in specs)
-        SlotPlayer(
-          spec: spec,
-          fileFor: fileFor,
-          onNeedsRedraw: notifyListeners,
-        ),
-    ];
+    // The first video part in the manager's order carries the sound switch;
+    // every other video part is silent, so two clips never talk at once.
+    final next = <SlotPlayer>[];
+    var videoTaken = false;
+    for (final spec in specs) {
+      final firstVideo = spec.kind == SlotKind.video && !videoTaken;
+      if (spec.kind == SlotKind.video) videoTaken = true;
+      next.add(SlotPlayer(
+        spec: spec,
+        fileFor: fileFor,
+        onNeedsRedraw: notifyListeners,
+        followsManagerMute: firstVideo,
+      ));
+    }
+    _slots = next;
     _ticker?.cancel();
     _ticker = Timer.periodic(
         const Duration(milliseconds: 250), (_) => notifyListeners());

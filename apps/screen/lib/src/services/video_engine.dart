@@ -9,12 +9,23 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// plain H.264 MP4 in its own player, so playback must not depend on it: mpv
 /// brings its own decoders and plays whatever the file is.
 class EngineVideo {
-  EngineVideo._(this.player, this.controller, this.path, this.name);
+  EngineVideo._(
+    this.player,
+    this.controller,
+    this.path,
+    this.name, {
+    required this.followsManagerMute,
+  });
 
   final Player player;
   final VideoController controller;
   final String path;
   final String name;
+
+  /// Whether the manager's mute switch reaches this clip. The first video part
+  /// follows it; every other video part on the screen is silent whatever the
+  /// switch says, so two clips never play sound over each other.
+  final bool followsManagerMute;
 
   /// What mpv says the file is, read from mpv itself rather than from
   /// media_kit's track list, which can still be empty when the first picture
@@ -47,6 +58,7 @@ class EngineVideo {
     String path,
     String name, {
     required bool loop,
+    bool followsManagerMute = true,
   }) async {
     final player = Player(
       configuration: const PlayerConfiguration(
@@ -58,7 +70,8 @@ class EngineVideo {
       ),
     );
     final controller = VideoController(player);
-    final video = EngineVideo._(player, controller, path, name);
+    final video = EngineVideo._(player, controller, path, name,
+        followsManagerMute: followsManagerMute);
     final native = player.platform;
     video._native = native is NativePlayer ? native : null;
     _open.add(video);
@@ -177,7 +190,8 @@ class EngineVideo {
     final native = _native;
     if (native == null) return;
     try {
-      await native.setProperty('mute', muted ? 'yes' : 'no');
+      await native.setProperty(
+          'mute', (followsManagerMute && muted) ? 'yes' : 'no');
     } on Object {
       // A player that is going away cannot be muted; the next one opens muted.
     }

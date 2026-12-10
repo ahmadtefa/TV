@@ -327,6 +327,9 @@ class _ScreenPageState extends State<ScreenPage> {
           index: slot.index,
           count: slot.spec.files.length,
           hasVideo: slot.spec.kind == SlotKind.video,
+          videoProblem: slot.videoFailed
+              ? (slot.missing ? 'الملف مش موجود' : 'الفيديو مش شغال')
+              : (slot.videoStalled ? 'الفيديو مش شغال' : ''),
           rotation: slot.spec.rotation,
         ),
     ];

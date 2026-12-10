@@ -20,6 +20,7 @@ class SlotPlayer extends ChangeNotifier {
     required this.spec,
     required this.fileFor,
     this.onNeedsRedraw,
+    this.followsManagerMute = true,
   });
 
   final SlotSpec spec;
@@ -29,6 +30,10 @@ class SlotPlayer extends ChangeNotifier {
 
   /// Called when the file on show changes, so the screen can rebuild.
   final VoidCallback? onNeedsRedraw;
+
+  /// True for the one video part that carries the manager's sound switch. Every
+  /// other video part on the screen stays silent.
+  final bool followsManagerMute;
 
   int _index = 0;
   DateTime? _startedAt;
@@ -48,6 +53,7 @@ class SlotPlayer extends ChangeNotifier {
   String lastErrorReason = '';
   DateTime? lastErrorAt;
   Timer? _stallTimer;
+  DateTime? _stallAt;
 
   void _noteError(String file, String reason) {
     lastErrorFile = file;
@@ -77,6 +83,26 @@ class SlotPlayer extends ChangeNotifier {
   /// Files this part gave up on: the player refused them, or they broke while
   /// playing. The screen names them instead of staying silently black.
   List<String> get brokenFiles => _skipped.toList();
+
+  /// True when this video part has tried and has nothing to show: the file is
+  /// not on the flash drive, or every file in it was refused. The screen writes
+  /// the file name on the part instead of leaving it black.
+  /// True when the clip is open but has not drawn a single frame eight seconds
+  /// after it started. The part says so over the black instead of staying
+  /// silent, and the clip keeps trying: the text goes away the moment it moves.
+  bool get videoStalled {
+    final video = _video;
+    final at = _stallAt;
+    if (video == null || at == null) return false;
+    if (video.position > Duration.zero) return false;
+    return DateTime.now().difference(at) >= const Duration(seconds: 8);
+  }
+
+  bool get videoFailed =>
+      spec.kind == SlotKind.video &&
+      !isEmpty &&
+      _video == null &&
+      (_missing || _skipped.length >= spec.files.length);
 
   /// Why each broken file failed: the real exception text, whole. A file with
   /// no text (an older failure path) maps to an empty string.
@@ -167,6 +193,7 @@ class SlotPlayer extends ChangeNotifier {
         file.path,
         name,
         loop: spec.play == SlotMode.repeat,
+        followsManagerMute: followsManagerMute,
       );
     } on Object catch (error) {
       final reason = describePlayerError(error);
@@ -179,6 +206,7 @@ class SlotPlayer extends ChangeNotifier {
       return;
     }
     _video = next;
+    _stallAt = DateTime.now();
     // mpv reports what went wrong on its own stream: the text is kept whole
     // for the line on the screen, and a clip that never produced a picture is
     // dropped by the stall timer below.
@@ -220,6 +248,7 @@ class SlotPlayer extends ChangeNotifier {
   Future<void> _closeVideo() async {
     _stallTimer?.cancel();
     _stallTimer = null;
+    _stallAt = null;
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 
+import 'design.dart';
 import 'media_image.dart';
 import 'screen_state.dart';
 
@@ -156,6 +157,43 @@ class SlotsPanel extends StatelessWidget {
       );
     } else {
       content = const SizedBox.shrink();
+    }
+    if (slot.videoProblem.isNotEmpty) {
+      content = Stack(
+        fit: StackFit.expand,
+        children: [
+          content,
+          ColoredBox(
+            color: const Color(0x55000000),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      slot.videoProblem,
+                      textAlign: TextAlign.center,
+                      style: KayanDesign.style(20,
+                          weight: 700, color: const Color(0xFFFFFFFF)),
+                    ),
+                    if (slot.title.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          slot.title,
+                          textAlign: TextAlign.center,
+                          style: KayanDesign.style(15,
+                              color: const Color(0xFFE0E0E0)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
     }
     final turns = (slot.rotation ~/ 90) % 4;
     final frame = ColoredBox(color: const Color(0xFF000000), child: content);

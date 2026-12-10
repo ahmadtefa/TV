@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kayan_screen/src/services/playback.dart';
 import 'package:kayan_screen/src/ui/v2/reception_screen.dart';
 import 'package:kayan_screen/src/ui/v2/screen_state.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
@@ -49,6 +52,55 @@ void main() {
     expect(slots[1].files, ['c.mp4']);
   });
 
+  test('الجزء الأول بس هو اللي بياخد صوت المدير، والتاني مكتوم دايمًا',
+      () async {
+    final playback = PlaybackController(
+      fileFor: (name) => File('/tmp/kayan-not-here/$name'),
+    );
+    await playback.applyManifest(twoVideos);
+    expect(playback.slots.length, 2);
+    expect(playback.slots[0].followsManagerMute, isTrue);
+    expect(playback.slots[1].followsManagerMute, isFalse);
+    // The files are not on this machine, so both parts say so instead of
+    // staying black.
+    expect(playback.slots[0].videoFailed, isTrue);
+    expect(playback.slots[1].videoFailed, isTrue);
+    playback.dispose();
+  });
+
+  testWidgets('فيديو فتح وماعرضش صورة: الجزء بيقول كده فوق السطح',
+      (tester) async {
+    tester.view.physicalSize = const Size(2560, 1440);
+    tester.view.devicePixelRatio = 2;
+    const view = ScreenView(
+      slots: [
+        SlotView(
+          id: 'slot-1',
+          title: 'a.mp4',
+          hasVideo: true,
+          videoProblem: 'الفيديو مش شغال',
+          index: 0,
+          count: 1,
+        ),
+      ],
+      arrangement: Arrangement.single,
+    );
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.rtl,
+      child: ReceptionScreen(
+        view: view,
+        slotSurfaces: const {
+          'slot-1': ColoredBox(color: Color(0xFF1B1B1B)),
+        },
+      ),
+    ));
+    await tester.pump();
+    await expectLater(
+      find.byType(ReceptionScreen),
+      matchesGoldenFile('goldens/93-video-stalled-text.png'),
+    );
+  });
+
   testWidgets('الجزئين بيتعرضوا مع بعض، كل واحد بسطحه', (tester) async {
     tester.view.physicalSize = const Size(2560, 1440);
     tester.view.devicePixelRatio = 2;
@@ -57,7 +109,14 @@ void main() {
       volumeSummary: 'شايفة 2 مكان تخزين',
       slots: [
         SlotView(id: 'slot-1', title: 'فيديو 1', hasVideo: true, index: 0, count: 2),
-        SlotView(id: 'slot-2', title: 'فيديو 2', hasVideo: true, index: 0, count: 1),
+        SlotView(
+          id: 'slot-2',
+          title: 'c.mp4',
+          hasVideo: true,
+          videoProblem: 'الفيديو مش شغال',
+          index: 0,
+          count: 1,
+        ),
       ],
       arrangement: Arrangement.columns,
     );
@@ -65,9 +124,10 @@ void main() {
       textDirection: TextDirection.rtl,
       child: ReceptionScreen(
         view: view,
+        // slot-1 has a player drawing into it; slot-2's player gave up, so the
+        // part carries the text instead of a black rectangle.
         slotSurfaces: const {
           'slot-1': ColoredBox(color: Color(0xFF2E5E8C)),
-          'slot-2': ColoredBox(color: Color(0xFF8C4A2E)),
         },
       ),
     ));

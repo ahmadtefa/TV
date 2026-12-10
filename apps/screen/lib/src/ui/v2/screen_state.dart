@@ -21,6 +21,7 @@ class SlotView {
     this.index = 0,
     this.count = 0,
     this.hasVideo = false,
+    this.videoProblem = '',
     this.rotation = 0,
   });
 
@@ -38,6 +39,10 @@ class SlotView {
   final int index;
   final int count;
   final bool hasVideo;
+
+  /// Why this part has no picture: the video file is not on the flash drive, or
+  /// the player refused it. Empty while the part is playing.
+  final String videoProblem;
 
   /// Quarter turns clockwise: 0, 90, 180 or 270.
   final int rotation;
