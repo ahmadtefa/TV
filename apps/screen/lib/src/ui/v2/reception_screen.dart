@@ -53,8 +53,10 @@ class ReceptionScreen extends StatelessWidget {
 
     // Parts fill the screen edge to edge: the white shows only in the thin
     // gap between them, never as a frame around them.
-    final fullBleed =
-        !view.startup && !view.waiting && !view.empty && view.slots.isNotEmpty;
+    final fullBleed = !view.startup &&
+        !view.waiting &&
+        !view.empty &&
+        (view.slots.isNotEmpty || view.mode == ScreenMode.videos);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: ColoredBox(

@@ -335,9 +335,11 @@ class _ScreenPageState extends State<ScreenPage> {
         if (!playback.suspended && slot.controller != null)
           slot.spec.id: Video(
             controller: slot.controller!,
-            fit: slot.spec.fit == SlotFit.cover
-                ? BoxFit.cover
-                : BoxFit.contain,
+            // Fill the part, always. A video kept whole inside a part of a
+            // different shape leaves black bars around it, and on a shop
+            // screen that reads as a broken picture. The clip is cropped at
+            // its edges instead, never stretched.
+            fit: BoxFit.cover,
             controls: NoVideoControls,
             wakelock: false,
           ),
@@ -441,7 +443,7 @@ class _ScreenPageState extends State<ScreenPage> {
             videoSurface: hasVideo
                 ? Video(
                     controller: controller,
-                    fit: BoxFit.contain,
+                    fit: BoxFit.cover,
                     controls: NoVideoControls,
                     wakelock: false,
                   )
