@@ -42,6 +42,8 @@ class _FakeDelegate implements ScreenServerDelegate {
         playing: ringing == null,
         nowTitle: 'زيت ذرة',
         revision: lastManifest?.revision ?? 0,
+        ticker: lastManifest?.ticker ?? const TickerConfig(enabled: false),
+        muteVideo: lastManifest?.muteVideo ?? false,
       );
 
   String pin = '123456';
@@ -266,6 +268,43 @@ void main() {
     final token =
         await again.pair(pin: '654321', client: 'manager', name: 'برنامج المدير');
     expect(token, 'token-manager');
+  });
+
+  test('مانيفست من غير تيكر بيسيب تيكر الشاشة زي ما هو', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final manager =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(manager.close);
+    await manager.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    await manager.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      revision: 1,
+      ticker: TickerConfig(enabled: true, text: 'عروض الأسبوع', speed: 90),
+    ));
+    expect(delegate.lastManifest?.ticker.text, 'عروض الأسبوع');
+
+    // صورة جديدة من المدير، من غير أي كلام عن التيكر.
+    await manager.apply(const PlaylistManifest(playlistId: 'pl-2', revision: 2));
+    expect(delegate.lastManifest?.ticker.text, 'عروض الأسبوع',
+        reason: 'إرسال صورة مش معناه تصفير التيكر');
+    expect(delegate.lastManifest?.ticker.speed, 90);
+    expect(delegate.lastManifest?.ticker.enabled, isTrue);
+
+    // وتيكر نصّه بيوصف: اللي جاله بيتغيّر والباقي بيفضل.
+    await manager.apply(const PlaylistManifest(
+      playlistId: 'pl-3',
+      revision: 3,
+      ticker: TickerConfig(enabled: true, text: 'كلام جديد'),
+    ));
+    expect(delegate.lastManifest?.ticker.text, 'كلام جديد',
+        reason: 'تيكر فيه كلام جديد بيتطبق');
+    expect(delegate.lastManifest?.ticker.enabled, isTrue);
   });
 
   test('المدير اللي بيبعت ping بتوكنه بيبان متصل، والسكوت الطويل بيطفي النور',

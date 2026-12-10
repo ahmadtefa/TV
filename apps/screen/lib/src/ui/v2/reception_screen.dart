@@ -817,10 +817,11 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                         // frame after a change.
                         // The line walks the strip plus its own width and then
                         // wraps: the frame it leaves one edge it is already
-                        // coming in at the other. It starts fully inside, so
-                        // the strip is never blank on the first frame.
-                        final start = widget.leftToRight ? textWidth : viewport;
-                        final walked = (seconds * speed + start) % travel;
+                        // coming in at the other. It starts with its own
+                        // beginning against the edge it enters from, so a new
+                        // text shows its first letter at once instead of
+                        // dropping the viewer into the middle of the line.
+                        final walked = (seconds * speed + textWidth) % travel;
                         final offset = widget.leftToRight
                             ? -textWidth + walked
                             : viewport - walked;

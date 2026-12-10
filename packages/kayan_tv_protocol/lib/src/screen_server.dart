@@ -676,7 +676,34 @@ class KayanScreenServer {
 
   Future<void> _handleApply(HttpRequest request) async {
     final body = await _readJson(request);
-    final manifest = PlaylistManifest.fromJson(body);
+    var manifest = PlaylistManifest.fromJson(body);
+    // Sending a picture is not a request to reset the screen. A show that says
+    // nothing about the ticker or the sound keeps the ones already on the
+    // screen, and a ticker it half-describes keeps the rest of its fields, so
+    // the manager never has to re-send a setting it did not touch.
+    final now = delegate.status;
+    final rawTicker = body['ticker'];
+    final incoming = rawTicker is Map
+        ? TickerConfig.fromJson(rawTicker.cast<String, Object?>())
+        : null;
+    // A client that has no ticker of its own still writes the empty one into
+    // every show it sends, so "switched off with no text" is the same thing as
+    // "said nothing": the line on the screen stays. A manager that wants the
+    // ticker gone switches it off while it still holds its text, which is a
+    // real instruction and is obeyed.
+    final saidNothing = incoming == null ||
+        (!incoming.enabled && incoming.text.trim().isEmpty);
+    manifest = manifest.copyWith(
+      ticker: saidNothing
+          ? now.ticker
+          : TickerConfig.fromJson(
+              rawTicker as Map<String, Object?>,
+              base: now.ticker,
+            ),
+    );
+    if (body['muteVideo'] == null) {
+      manifest = manifest.copyWith(muteVideo: now.muteVideo);
+    }
     if (manifest.playlistId.isEmpty) {
       return await _json(request, 400, {'error': 'الملف التعريفي للعرض ناقص'});
     }
