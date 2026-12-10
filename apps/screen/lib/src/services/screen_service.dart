@@ -596,6 +596,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         'usbPresent': media.usbPresent,
         'storageMode': media.storageMode.wire,
         'storageReason': media.storageReason,
+        'storageNote': media.storageNote,
         'freeBytes': media.freeBytes,
         'totalBytes': media.totalBytes,
         'nowTitle': status.nowTitle,
@@ -695,6 +696,7 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
         usbTotalBytes: media.totalBytes,
         storageMode: media.storageMode,
         storageReason: media.storageReason,
+        storageNote: media.storageNote,
         playing: !playback.suspended &&
             (playback.images.isNotEmpty || playback.videos.isNotEmpty),
         paused: playback.suspended,

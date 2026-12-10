@@ -449,6 +449,12 @@ class KayanScreenServer {
         return await _json(request, 200, {'ok': true, 'ended': ended});
       }
       return await _json(request, 404, {'error': 'مسار غير معروف: $path'});
+    } on ScreenRejection catch (rejected) {
+      try {
+        return await _json(request, 409, rejected.toJson());
+      } on StateError {
+        return;
+      }
     } on MediaRejected catch (rejected) {
       try {
         return await _json(request, 422, rejected.toJson());

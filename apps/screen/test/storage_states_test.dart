@@ -148,6 +148,82 @@ void main() {
     expect(media.volumeSummary, 'مفيش مكان تخزين');
   });
 
+  test('الرفع اللي نزل على الفلاشة بيتلاقى لو الشاشة اتنقلت لذاكرتها', () async {
+    mockVolumes([
+      volume(device.path, removable: false),
+      volume(flash.path, removable: true),
+    ]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await media.saveUpload(
+        '1.jpeg', Stream.value([0xFF, 0xD8, 0xFF, 0xE0]));
+    expect(File('${flash.path}/KayanTV/incoming/1.jpeg').existsSync(), isTrue);
+
+    // الفلاشة بقت مش قابلة للكتابة، فالشاشة اتنقلت لذاكرتها، والملف لسه مكانه.
+    mockVolumes([
+      volume(device.path, removable: false),
+      volume(flash.path, removable: true, writable: false),
+    ]);
+    await media.refresh();
+    expect(media.root, '${device.path}/KayanTV');
+
+    final result = await media.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      images: [MediaItem(file: '1.jpeg', kind: MediaKind.image)],
+    ));
+    expect(result.savedFiles, ['1.jpeg']);
+    expect(File('${device.path}/KayanTV/media/1.jpeg').existsSync(), isTrue);
+    expect(File('${flash.path}/KayanTV/incoming/1.jpeg').existsSync(), isFalse,
+        reason: 'الملف اتنقل مش اتنسخ مرتين');
+  });
+
+  test('الملف اللي اترفع باسم والعرض سمّاه بلاحقة بيتطابق', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await media.saveUpload('1.jpeg', Stream.value([0xFF, 0xD8, 0xFF, 0xE0]));
+
+    final result = await media.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      images: [MediaItem(file: '1.jpeg-1796934881496968', kind: MediaKind.image)],
+    ));
+    expect(result.savedFiles, ['1.jpeg-1796934881496968']);
+    expect(
+        File('${device.path}/KayanTV/media/1.jpeg-1796934881496968')
+            .existsSync(),
+        isTrue);
+  });
+
+  test('ملف مش موجود خالص: رفض عربي بيقول الشاشة عندها إيه', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await media.saveUpload('2.jpeg', Stream.value([0xFF, 0xD8, 0xFF, 0xE0]));
+
+    await expectLater(
+      media.apply(const PlaylistManifest(
+        playlistId: 'pl-1',
+        images: [MediaItem(file: '9.jpeg-17', kind: MediaKind.image)],
+      )),
+      throwsA(isA<ScreenRejection>()
+          .having((e) => e.error, 'error', contains('9.jpeg-17'))
+          .having((e) => e.fix, 'fix', contains('2.jpeg'))),
+    );
+  });
+
+  test('فلاشة راكبة ومش قابلة للكتابة: الشاشة بتقول كده مش «مفيش فلاشة»',
+      () async {
+    mockVolumes([
+      volume(device.path, removable: false),
+      volume(flash.path, removable: true, writable: false),
+    ]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    expect(media.storageMode, StorageMode.internal);
+    expect(media.storageNote, contains('راكبة'));
+    expect(media.storageNote, contains('مش قادرة أكتب عليها'));
+  });
+
   testWidgets('سطر الحالة بيقول المحتوى فين', (tester) async {
     tester.view.physicalSize = const Size(3420, 2160);
     tester.view.devicePixelRatio = 2;

@@ -53,6 +53,28 @@ enum MediaKind {
       value == 'video' ? MediaKind.video : MediaKind.image;
 }
 
+/// A command the screen cannot carry out, said the way the manager shows it:
+/// the Arabic cause and what to do about it.
+///
+/// Thrown instead of a bare `StateError`, because the manager prints the
+/// exception's own text and a screen that answers `Bad state: ...` tells the
+/// person in front of it nothing.
+class ScreenRejection implements Exception {
+  const ScreenRejection({required this.error, this.fix = ''});
+
+  /// What went wrong, in Arabic, ready to show.
+  final String error;
+
+  /// What to do about it, in Arabic. Empty when there is nothing to do.
+  final String fix;
+
+  Map<String, Object?> toJson() =>
+      {'ok': false, 'error': error, 'fix': fix};
+
+  @override
+  String toString() => error;
+}
+
 /// Where the screen keeps the content it plays right now.
 ///
 /// `usbPresent` alone cannot answer this: a screen with no flash drive that is
@@ -1424,6 +1446,7 @@ class ScreenStatus {
     this.usbTotalBytes = 0,
     this.storageMode = StorageMode.none,
     this.storageReason = '',
+    this.storageNote = '',
     this.playing = false,
     this.paused = false,
     this.nowTitle = '',
@@ -1456,6 +1479,11 @@ class ScreenStatus {
   /// Why the screen has nowhere to write, in Arabic. Empty unless
   /// [storageMode] is [StorageMode.none].
   final String storageReason;
+
+  /// Something worth saying about the storage that is not a failure, in
+  /// Arabic: a flash drive that is in the port but cannot be written to, for
+  /// one. Empty when there is nothing to say.
+  final String storageNote;
   final bool playing;
 
   /// True while a manager call is showing and playback is suspended.
@@ -1502,6 +1530,7 @@ class ScreenStatus {
         'usbTotalBytes': usbTotalBytes,
         'storageMode': storageMode.wire,
         'storageReason': storageReason,
+        'storageNote': storageNote,
         // The room left on the place the screen is actually writing to,
         // whatever that place is. The `usb*` names above stay for older
         // managers and always carry the same numbers.
@@ -1543,6 +1572,7 @@ class ScreenStatus {
                 ? StorageMode.flash
                 : StorageMode.none),
         storageReason: json['storageReason'] as String? ?? '',
+        storageNote: json['storageNote'] as String? ?? '',
         playing: json['playing'] as bool? ?? false,
         paused: json['paused'] as bool? ?? false,
         nowTitle: json['nowTitle'] as String? ?? '',

@@ -399,8 +399,13 @@ class _ScreenPageState extends State<ScreenPage> {
       problemFix: problemFix,
       kioskExit: _kioskOpen,
       kioskError: _kioskError,
-      storageNote:
-          service.media.usingFallback ? ScreenView.internalStorageNote : '',
+      // A flash drive that is in the port but cannot be written to says so;
+      // otherwise a screen playing from its own memory says there is no drive.
+      storageNote: service.media.storageNote.isNotEmpty
+          ? service.media.storageNote
+          : (service.media.usingFallback
+              ? ScreenView.internalStorageNote
+              : ''),
       frameLine: service.frames.line,
       pin: service.pin,
       ipLine: '${service.localIp}:$kDefaultHttpPort',

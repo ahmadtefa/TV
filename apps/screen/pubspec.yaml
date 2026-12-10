@@ -1,7 +1,7 @@
 name: kayan_screen
 description: شاشة الريسبشن — تطبيق أندرويد كشك يعرض صور وفيديو منتجات كيان.
 publish_to: 'none'
-version: 0.1.0+7214
+version: 0.1.0+7215
 
 environment:
   sdk: ^3.6.0

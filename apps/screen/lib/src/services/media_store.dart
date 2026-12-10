@@ -42,6 +42,26 @@ class MediaStore extends ChangeNotifier {
   /// [StorageMode.none].
   String get storageReason => _root == null ? _error : '';
 
+  /// A flash drive that is in the port but cannot be written to. The screen
+  /// used to say «مفيش فلاشة» for this too, which sent the person looking for a
+  /// drive that was already plugged in.
+  StorageVolume? get blockedFlash {
+    for (final volume in _scanned) {
+      if (!volume.removable) continue;
+      if (!volume.writable || volume.path.isEmpty) return volume;
+    }
+    return null;
+  }
+
+  /// One line about the storage that is not a failure, for the status bar and
+  /// the manager. Empty when there is nothing worth saying.
+  String get storageNote {
+    final blocked = blockedFlash;
+    if (blocked == null) return '';
+    final label = blocked.label.isEmpty ? blocked.uuid : blocked.label;
+    return 'الفلاشة ${_ltr(label)} راكبة بس مش قادرة أكتب عليها';
+  }
+
   /// True while the content lives on the screen's own storage because no flash
   /// drive is plugged in. The screen plays from here exactly as it plays from
   /// the drive, with no red box and no message of its own.
@@ -136,7 +156,12 @@ class MediaStore extends ChangeNotifier {
   /// Saves a logo image the manager sent and returns its file name.
   Future<String> saveBrandLogo(String name, Stream<List<int>> data) async {
     final dir = brandDir;
-    if (dir == null) throw StateError('الفلاشة مش راكبة');
+    if (dir == null) {
+      throw const ScreenRejection(
+        error: 'مفيش مكان تخزين على الشاشة تكتب عليه الشعار دلوقتي.',
+        fix: 'تركيب فلاشة في مدخل الشاشة ثم إعادة إرسال الشعار.',
+      );
+    }
     await dir.create(recursive: true);
     final file = File('${dir.path}/$name');
     final sink = file.openWrite();
@@ -151,12 +176,20 @@ class MediaStore extends ChangeNotifier {
   /// The device's own storage: the volume Android keeps for the app, used while
   /// no flash drive is plugged in.
   static StorageVolume? pickDevice(List<StorageVolume> volumes) {
-    for (final volume in volumes) {
-      if (volume.removable) continue;
-      if (!volume.writable || volume.path.isEmpty) continue;
-      return volume;
-    }
-    return null;
+    final usable = [
+      for (final volume in volumes)
+        if (!volume.removable && volume.writable && volume.path.isNotEmpty)
+          volume,
+    ];
+    if (usable.isEmpty) return null;
+    // The screen's own storage is always the same folder. Android does not
+    // promise an order for the volumes it reports, so the shortest path wins:
+    // otherwise two scans can answer with two folders and the content moves
+    // out from under a push that is in flight.
+    usable.sort((a, b) => a.path.length != b.path.length
+        ? a.path.length.compareTo(b.path.length)
+        : a.path.compareTo(b.path));
+    return usable.first;
   }
 
   /// Chooses where the content lives: the flash drive when one is plugged in
@@ -174,8 +207,22 @@ class MediaStore extends ChangeNotifier {
         (volume: device, fallback: true),
     ];
     if (candidates.isEmpty) {
-      await _useFallback(noStorageReason);
+      final blocked = blockedFlash;
+      await _useFallback(blocked == null
+          ? noStorageReason
+          : 'الفلاشة راكبة في الشاشة بس مش قادرة أكتب عليها، '
+              'ومفيش مكان تخزين تاني.');
       return;
+    }
+    // The folder the screen is already on stays, as long as the first choice
+    // is still the same kind of place: a scan that lists the same volumes in
+    // another order must not move the content while the manager is sending it.
+    // A flash drive that came in or went out is a real change and still wins.
+    if (_root != null) {
+      final wanted = candidates.first.fallback;
+      final here = candidates.indexWhere(
+          (c) => c.fallback == wanted && '${c.volume.path}/KayanTV' == _root);
+      if (here > 0) candidates.insert(0, candidates.removeAt(here));
     }
     String lastError = '';
     for (final candidate in candidates) {
@@ -218,6 +265,92 @@ class MediaStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Every folder the screen could have written an upload to, other than the
+  /// one it is on now.
+  List<String> get _otherRoots {
+    final roots = <String>[];
+    for (final volume in _scanned) {
+      if (volume.path.isEmpty) continue;
+      final root = '${volume.path}/KayanTV';
+      if (root == _root || roots.contains(root)) continue;
+      roots.add(root);
+    }
+    return roots;
+  }
+
+  /// An upload that landed on the other storage before the screen moved, or
+  /// under the name the manager sent it with when the show names it with a
+  /// suffix added.
+  Future<File?> _findUpload(String name) async {
+    for (final root in _otherRoots) {
+      for (final folder in const ['incoming', 'media']) {
+        final file = File('$root/$folder/$name');
+        if (await file.exists()) return file;
+      }
+    }
+    return await _sameFileOtherName(name);
+  }
+
+  /// The manager uploads a picture as `1.jpeg` and names it in the show as
+  /// `1.jpeg-1796934881496968`. The two names are the same file, and there is
+  /// only one candidate, so the show is carried out. Two candidates would be a
+  /// guess between two pictures, and that is not done.
+  Future<File?> _sameFileOtherName(String name) async {
+    final matches = <File>[];
+    for (final dir in [incomingDir, mediaDir]) {
+      if (dir == null || !await dir.exists()) continue;
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final other = entity.uri.pathSegments.last;
+        if (other == name) continue;
+        if (other.endsWith('.part')) continue;
+        if (name.startsWith('$other-') || other.startsWith('$name-')) {
+          matches.add(entity);
+        }
+      }
+    }
+    for (final root in _otherRoots) {
+      for (final folder in const ['incoming', 'media']) {
+        final dir = Directory('$root/$folder');
+        if (!await dir.exists()) continue;
+        await for (final entity in dir.list()) {
+          if (entity is! File) continue;
+          final other = entity.uri.pathSegments.last;
+          if (other == name) continue;
+          if (other.endsWith('.part')) continue;
+          if (name.startsWith('$other-') || other.startsWith('$name-')) {
+            matches.add(entity);
+          }
+        }
+      }
+    }
+    if (matches.length != 1) return null;
+    return matches.first;
+  }
+
+  /// What to do about a file the show names and the screen does not have, said
+  /// with the names the screen does have so the mismatch is visible instead of
+  /// being guessed at.
+  Future<String> _missingFix(String name) async {
+    final have = <String>[];
+    for (final dir in [incomingDir, mediaDir]) {
+      if (dir == null || !await dir.exists()) continue;
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final file = entity.uri.pathSegments.last;
+        if (file.endsWith('.part')) continue;
+        if (!have.contains(file)) have.add(file);
+      }
+    }
+    final where = _ltr(_root ?? 'مفيش مكان تخزين');
+    if (have.isEmpty) {
+      return 'الشاشة مفيهاش أي ملف في $where. '
+          'ابعت الملف $name تاني من «برنامج المدير» وبعدها ابعت العرض.';
+    }
+    return 'الشاشة عندها في $where: ${have.join('، ')}. '
+        'ابعت العرض بأسماء الملفات دي، أو ابعت $name تاني وبعدها ابعت العرض.';
+  }
+
   File fileFor(String name) => File('${_root ?? ''}/media/$name');
 
   /// Writes one upload to the incoming folder. The file only moves into
@@ -225,7 +358,10 @@ class MediaStore extends ChangeNotifier {
   Future<void> saveUpload(String name, Stream<List<int>> data) async {
     final incoming = incomingDir;
     if (incoming == null) {
-      throw StateError(noStorageReason);
+      throw ScreenRejection(
+        error: noStorageReason,
+        fix: 'تركيب فلاشة في مدخل الشاشة ثم إعادة الإرسال.',
+      );
     }
     await incoming.create(recursive: true);
     final partial = File('${incoming.path}/$name.part');
@@ -250,7 +386,10 @@ class MediaStore extends ChangeNotifier {
     final media = mediaDir;
     final incoming = incomingDir;
     if (media == null || incoming == null) {
-      throw StateError(noStorageReason);
+      throw ScreenRejection(
+        error: noStorageReason,
+        fix: 'تركيب فلاشة في مدخل الشاشة ثم إعادة إرسال العرض.',
+      );
     }
     final wanted = manifest.allItems.map((item) => item.file).toSet();
     final saved = <String>[];
@@ -258,14 +397,30 @@ class MediaStore extends ChangeNotifier {
 
     for (final item in manifest.allItems) {
       final target = File('${media.path}/${item.file}');
-      final source = File('${incoming.path}/${item.file}');
+      var source = File('${incoming.path}/${item.file}');
+      if (!await source.exists()) {
+        // The screen can move between the flash drive and its own storage
+        // between the upload and the show. The file the manager just sent is
+        // still there, in the same folder on the other place, so the show is
+        // carried out instead of being refused for a file that is present.
+        source = await _findUpload(item.file) ?? source;
+      }
       if (await source.exists()) {
         await VideoCheck.check(source, item.file);
         if (await target.exists()) await target.delete();
-        await source.rename(target.path);
+        try {
+          await source.rename(target.path);
+        } on FileSystemException {
+          // Two volumes cannot be renamed across; the file is copied instead.
+          await source.copy(target.path);
+          await source.delete();
+        }
         saved.add(item.file);
       } else if (!await target.exists()) {
-        throw StateError('الملف ${item.file} مش موجود على الشاشة');
+        throw ScreenRejection(
+          error: 'الملف ${item.file} مش موجود على الشاشة.',
+          fix: await _missingFix(item.file),
+        );
       }
     }
 
