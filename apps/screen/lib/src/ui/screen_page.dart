@@ -14,6 +14,7 @@ import '../services/screen_service.dart';
 import '../services/video_engine.dart';
 import 'v2/design.dart';
 import 'v2/fonts.dart';
+import 'v2/kiosk_keypad.dart';
 import 'v2/reception_screen.dart';
 import 'v2/screen_state.dart';
 import 'v2/video_diagnostic.dart';
@@ -452,19 +453,19 @@ class _ScreenPageState extends State<ScreenPage> {
                   )
                 : null,
             slotSurfaces: slotSurfaces,
-            passwordField: TextField(
-              controller: _password,
-              obscureText: true,
-              autofocus: true,
-              textDirection: TextDirection.ltr,
-              style: KayanDesign.body,
-              onSubmitted: (_) => unawaited(_submitKiosk()),
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                border: OutlineInputBorder(),
-              ),
+            // A television has no keyboard: the exit password is typed on a
+            // pad the remote drives, so leaving kiosk needs no touch at all.
+            kioskKeypad: KioskKeypad(
+              length: _password.text.length,
+              onDigit: (digit) => setState(() => _password.text =
+                  _password.text + digit),
+              onBackspace: () => setState(() {
+                final text = _password.text;
+                if (text.isNotEmpty) {
+                  _password.text = text.substring(0, text.length - 1);
+                }
+              }),
+              onSubmit: () => unawaited(_submitKiosk()),
             ),
             onKioskEnter: () => unawaited(_submitKiosk()),
             onKioskCancel: () => setState(() {

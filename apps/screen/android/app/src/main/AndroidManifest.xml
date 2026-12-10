@@ -28,7 +28,7 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
 
     <application
-        android:label="كيان"
+        android:label="كيان TV"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner"

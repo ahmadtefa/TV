@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../services/slot_player.dart' show shortPlayerError;
@@ -22,6 +23,7 @@ class ReceptionScreen extends StatelessWidget {
     super.key,
     required this.view,
     this.passwordField,
+    this.kioskKeypad,
     this.onKioskEnter,
     this.onKioskCancel,
     this.videoSurface,
@@ -33,6 +35,10 @@ class ReceptionScreen extends StatelessWidget {
   /// The password input for the kiosk exit window; the golden tests pass a
   /// static stand-in, the app passes a real field.
   final Widget? passwordField;
+
+  /// The exit password pad drawn for a television remote. When it is set it
+  /// replaces the text field, so the window needs neither keyboard nor touch.
+  final Widget? kioskKeypad;
   final VoidCallback? onKioskEnter;
   final VoidCallback? onKioskCancel;
 
@@ -129,6 +135,7 @@ class ReceptionScreen extends StatelessWidget {
                   if (view.kioskExit)
                     _KioskExitWindow(
                       passwordField: passwordField,
+                      kioskKeypad: kioskKeypad,
                       error: view.kioskError,
                       pin: view.pin,
                       address: view.ipLine,
@@ -1191,6 +1198,7 @@ class _DiagnosticsWindow extends StatelessWidget {
 class _KioskExitWindow extends StatelessWidget {
   const _KioskExitWindow({
     this.passwordField,
+    this.kioskKeypad,
     required this.error,
     this.pin = '',
     this.address = '',
@@ -1202,6 +1210,7 @@ class _KioskExitWindow extends StatelessWidget {
   });
 
   final Widget? passwordField;
+  final Widget? kioskKeypad;
   final bool error;
 
   /// The pairing code and this screen's address, so the manager can be pointed
@@ -1237,7 +1246,8 @@ class _KioskExitWindow extends StatelessWidget {
               const SizedBox(height: 24),
               Text(ScreenView.kioskPasswordLabel, style: KayanDesign.small),
               const SizedBox(height: 10),
-              passwordField ??
+              kioskKeypad ??
+                  passwordField ??
                   Container(
                     height: 64,
                     decoration: BoxDecoration(
@@ -1501,7 +1511,7 @@ class _DiagnosticsPeek extends StatelessWidget {
       );
 }
 
-class _DialogButton extends StatelessWidget {
+class _DialogButton extends StatefulWidget {
   const _DialogButton({
     required this.label,
     required this.filled,
@@ -1513,23 +1523,52 @@ class _DialogButton extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          decoration: BoxDecoration(
-            color: filled ? KayanDesign.bar : const Color(0xFFFFFFFF),
-            border: Border.all(color: KayanDesign.bar),
-            borderRadius: const BorderRadius.all(Radius.circular(10)),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: KayanDesign.style(
-              30,
-              weight: 700,
-              color: filled ? KayanDesign.panel : KayanDesign.ink,
+  State<_DialogButton> createState() => _DialogButtonState();
+}
+
+class _DialogButtonState extends State<_DialogButton> {
+  bool _focused = false;
+
+  static final _ok = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.gameButtonA,
+    LogicalKeyboardKey.space,
+  };
+
+  @override
+  Widget build(BuildContext context) => Focus(
+        // The remote reaches this button after the pad above it.
+        onFocusChange: (value) => setState(() => _focused = value),
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent && _ok.contains(event.logicalKey)) {
+            widget.onTap?.call();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            height: 64,
+            padding: const EdgeInsets.symmetric(horizontal: 40),
+            decoration: BoxDecoration(
+              color: widget.filled ? KayanDesign.bar : const Color(0xFFFFFFFF),
+              border: Border.all(
+                color: _focused ? const Color(0xFF2755F3) : KayanDesign.bar,
+                width: _focused ? 4 : 1,
+              ),
+              borderRadius: const BorderRadius.all(Radius.circular(10)),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              widget.label,
+              style: KayanDesign.style(
+                30,
+                weight: 700,
+                color: widget.filled ? KayanDesign.panel : KayanDesign.ink,
+              ),
             ),
           ),
         ),
