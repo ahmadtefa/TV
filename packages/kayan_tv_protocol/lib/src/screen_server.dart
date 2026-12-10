@@ -324,6 +324,8 @@ class KayanScreenServer {
           'usbPresent': status.usbPresent,
           'freeBytes': status.usbFreeBytes,
           'totalBytes': status.usbTotalBytes,
+          'storageMode': status.storageMode.wire,
+          'storageReason': status.storageReason,
           'media': [for (final file in files) file.toJson()],
         });
       }
@@ -620,31 +622,40 @@ class KayanScreenServer {
   }
 
   /// `POST /api/v1/space/check` — the manager asks before sending anything
-  /// whether the flash drive has room, so a big playlist fails early and with
-  /// a clear reason instead of halfway through the transfer.
+  /// whether there is room, so a big playlist fails early and with a clear
+  /// reason instead of halfway through the transfer.
+  ///
+  /// The check follows where the screen is actually writing: the flash drive
+  /// when one is in, the screen's own storage when not. Only a screen with
+  /// nowhere to write at all is refused, and it is refused for that reason
+  /// rather than for a missing flash drive.
   Future<void> _handleSpaceCheck(HttpRequest request) async {
     final body = await _readJson(request);
     final wanted = (body['bytes'] as num?)?.toInt() ?? 0;
     final status = delegate.status;
-    if (!status.usbPresent) {
+    final mode = status.storageMode;
+    if (mode == StorageMode.none) {
       return await _json(request, 409, {
         'ok': false,
         'freeBytes': 0,
-        'error': 'الفلاشة غير موجودة في مدخل الشاشة. '
-            'تركيب فلاشة الشاشة في المدخل ثم إعادة المحاولة.',
+        'storageMode': mode.wire,
+        'error': 'الشاشة مفيش عندها مكان تخزين تكتب عليه دلوقتي. '
+            'تركيب فلاشة في مدخل الشاشة ثم إعادة المحاولة.',
       });
     }
     if (wanted > status.usbFreeBytes) {
       return await _json(request, 409, {
         'ok': false,
         'freeBytes': status.usbFreeBytes,
-        'error': 'المساحة على الفلاشة مش كافية للمحتوى الجديد. '
+        'storageMode': mode.wire,
+        'error': 'المساحة على ${mode.labelAr} مش كافية للمحتوى الجديد. '
             'تقليل عدد الملفات من «برنامج المدير» أو تركيب فلاشة أكبر ثم إعادة الإرسال.',
       });
     }
     return await _json(request, 200, {
       'ok': true,
       'freeBytes': status.usbFreeBytes,
+      'storageMode': mode.wire,
       'error': '',
     });
   }

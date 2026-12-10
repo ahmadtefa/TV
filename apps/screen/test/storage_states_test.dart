@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kayan_screen/src/services/device_channel.dart';
+import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 import 'package:kayan_screen/src/services/media_store.dart';
 import 'package:kayan_screen/src/ui/v2/reception_screen.dart';
 import 'package:kayan_screen/src/ui/v2/screen_state.dart';
@@ -75,6 +76,8 @@ void main() {
     await media.refresh();
     expect(media.root, '${flash.path}/KayanTV');
     expect(media.usbPresent, isTrue);
+    expect(media.storageMode, StorageMode.flash);
+    expect(media.storageReason, isEmpty);
     expect(media.onDeviceStorage, isFalse);
     expect(media.volumeSummary, startsWith('من الفلاشة'));
     expect(media.error, isEmpty);
@@ -87,6 +90,9 @@ void main() {
     expect(media.root, '${device.path}/KayanTV');
     expect(media.onDeviceStorage, isTrue);
     expect(media.usbPresent, isFalse);
+    expect(media.storageMode, StorageMode.internal,
+        reason: 'المدير بيقرا ده بدل ما يفسّر usbPresent=false');
+    expect(media.storageReason, isEmpty, reason: 'فيه مكان بيكتب عليه');
     expect(media.error, isEmpty, reason: 'مفيش فلاشة مش مشكلة');
     expect(media.storageLine, 'المحتوى على ذاكرة الشاشة');
     expect(media.mediaDir?.existsSync(), isTrue);
@@ -136,6 +142,8 @@ void main() {
     await media.refresh();
     expect(media.root, isNull);
     expect(media.mediaDir, isNull);
+    expect(media.storageMode, StorageMode.none);
+    expect(media.storageReason, isNotEmpty);
     expect(media.error, isNotEmpty);
     expect(media.volumeSummary, 'مفيش مكان تخزين');
   });

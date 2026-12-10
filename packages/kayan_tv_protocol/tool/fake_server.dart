@@ -7,6 +7,7 @@ import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 class Fake implements ScreenServerDelegate {
   bool inKiosk = true;
   int brightness = kDefaultBrightness;
+  StorageMode storageMode = StorageMode.flash;
   PlaylistManifest? stored;
 
   @override
@@ -30,9 +31,10 @@ class Fake implements ScreenServerDelegate {
   @override
   ScreenStatus get status => ScreenStatus(
       mode: PlayMode.images,
-      usbPresent: true,
-      usbFreeBytes: 8000000000,
-      usbTotalBytes: 16000000000,
+      usbPresent: storageMode == StorageMode.flash,
+      usbFreeBytes: storageMode == StorageMode.none ? 0 : 8000000000,
+      usbTotalBytes: storageMode == StorageMode.none ? 0 : 16000000000,
+      storageMode: storageMode,
       playing: true,
       nowTitle: 'اختبار',
       revision: 1,

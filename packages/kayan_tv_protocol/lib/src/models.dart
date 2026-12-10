@@ -53,6 +53,42 @@ enum MediaKind {
       value == 'video' ? MediaKind.video : MediaKind.image;
 }
 
+/// Where the screen keeps the content it plays right now.
+///
+/// `usbPresent` alone cannot answer this: a screen with no flash drive that is
+/// playing from its own memory and a screen with nowhere to write are both
+/// `usbPresent: false`. The manager reads this instead of guessing.
+enum StorageMode {
+  /// The flash drive that stays plugged into the screen.
+  flash('flash'),
+
+  /// The screen's own storage, used while no flash drive is plugged in. The
+  /// screen takes new content here exactly as it does on the drive.
+  internal('internal'),
+
+  /// No writable place at all: the screen cannot take new content, and
+  /// `storageReason` says why.
+  none('none');
+
+  const StorageMode(this.wire);
+
+  /// Value used in JSON.
+  final String wire;
+
+  static StorageMode fromWire(String? value) => switch (value) {
+        'flash' => StorageMode.flash,
+        'internal' => StorageMode.internal,
+        _ => StorageMode.none,
+      };
+
+  /// Arabic label used in both apps.
+  String get labelAr => switch (this) {
+        StorageMode.flash => 'الفلاشة',
+        StorageMode.internal => 'ذاكرة الشاشة',
+        StorageMode.none => 'مفيش مكان تخزين',
+      };
+}
+
 /// A device on the LAN (screen, display app, manager app, secretary app).
 class KayanDevice {
   const KayanDevice({
@@ -1386,6 +1422,8 @@ class ScreenStatus {
     this.usbPresent = false,
     this.usbFreeBytes = 0,
     this.usbTotalBytes = 0,
+    this.storageMode = StorageMode.none,
+    this.storageReason = '',
     this.playing = false,
     this.paused = false,
     this.nowTitle = '',
@@ -1409,6 +1447,15 @@ class ScreenStatus {
   final bool usbPresent;
   final int usbFreeBytes;
   final int usbTotalBytes;
+
+  /// Where the content lives right now. `usbPresent` is true only for
+  /// [StorageMode.flash]; the manager asks this to tell a screen playing from
+  /// its own memory from one that has nowhere to write.
+  final StorageMode storageMode;
+
+  /// Why the screen has nowhere to write, in Arabic. Empty unless
+  /// [storageMode] is [StorageMode.none].
+  final String storageReason;
   final bool playing;
 
   /// True while a manager call is showing and playback is suspended.
@@ -1453,6 +1500,13 @@ class ScreenStatus {
         'usbPresent': usbPresent,
         'usbFreeBytes': usbFreeBytes,
         'usbTotalBytes': usbTotalBytes,
+        'storageMode': storageMode.wire,
+        'storageReason': storageReason,
+        // The room left on the place the screen is actually writing to,
+        // whatever that place is. The `usb*` names above stay for older
+        // managers and always carry the same numbers.
+        'freeBytes': usbFreeBytes,
+        'totalBytes': usbTotalBytes,
         'playing': playing,
         'paused': paused,
         'nowTitle': nowTitle,
@@ -1475,8 +1529,20 @@ class ScreenStatus {
   factory ScreenStatus.fromJson(Map<String, Object?> json) => ScreenStatus(
         mode: PlayMode.fromWire(json['mode'] as String?),
         usbPresent: json['usbPresent'] as bool? ?? false,
-        usbFreeBytes: (json['usbFreeBytes'] as num?)?.toInt() ?? 0,
-        usbTotalBytes: (json['usbTotalBytes'] as num?)?.toInt() ?? 0,
+        usbFreeBytes: (json['usbFreeBytes'] as num?)?.toInt() ??
+            (json['freeBytes'] as num?)?.toInt() ??
+            0,
+        usbTotalBytes: (json['usbTotalBytes'] as num?)?.toInt() ??
+            (json['totalBytes'] as num?)?.toInt() ??
+            0,
+        // A screen that predates the field only says whether a flash drive is
+        // in the port, so that is all it can be read as.
+        storageMode: json['storageMode'] is String
+            ? StorageMode.fromWire(json['storageMode'] as String?)
+            : ((json['usbPresent'] as bool? ?? false)
+                ? StorageMode.flash
+                : StorageMode.none),
+        storageReason: json['storageReason'] as String? ?? '',
         playing: json['playing'] as bool? ?? false,
         paused: json['paused'] as bool? ?? false,
         nowTitle: json['nowTitle'] as String? ?? '',
@@ -1711,18 +1777,32 @@ class MediaListing {
     required this.usbPresent,
     required this.freeBytes,
     required this.totalBytes,
+    this.storageMode = StorageMode.none,
+    this.storageReason = '',
     this.files = const [],
   });
 
   final bool usbPresent;
   final int freeBytes;
   final int totalBytes;
+
+  /// Where the files in this listing are: the flash drive, the screen's own
+  /// storage, or nowhere (an empty listing the manager must not read as "the
+  /// flash drive is missing").
+  final StorageMode storageMode;
+  final String storageReason;
   final List<MediaFileInfo> files;
 
   factory MediaListing.fromJson(Map<String, Object?> json) => MediaListing(
         usbPresent: json['usbPresent'] as bool? ?? false,
         freeBytes: (json['freeBytes'] as num?)?.toInt() ?? 0,
         totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
+        storageMode: json['storageMode'] is String
+            ? StorageMode.fromWire(json['storageMode'] as String?)
+            : ((json['usbPresent'] as bool? ?? false)
+                ? StorageMode.flash
+                : StorageMode.none),
+        storageReason: json['storageReason'] as String? ?? '',
         files: [
           for (final item in (json['media'] as List?) ?? const [])
             MediaFileInfo.fromJson((item as Map).cast<String, Object?>()),
@@ -1736,16 +1816,24 @@ class SpaceCheck {
   const SpaceCheck({
     required this.ok,
     required this.freeBytes,
+    this.storageMode = StorageMode.none,
     this.error = '',
   });
 
   final bool ok;
   final int freeBytes;
+
+  /// Where the room being checked is: the flash drive, the screen's own
+  /// storage, or nowhere.
+  final StorageMode storageMode;
   final String error;
 
   factory SpaceCheck.fromJson(Map<String, Object?> json) => SpaceCheck(
         ok: json['ok'] as bool? ?? false,
         freeBytes: (json['freeBytes'] as num?)?.toInt() ?? 0,
+        storageMode: json['storageMode'] is String
+            ? StorageMode.fromWire(json['storageMode'] as String?)
+            : StorageMode.none,
         error: json['error'] as String? ?? '',
       );
 }

@@ -11,7 +11,11 @@ class _FakeScreen implements ScreenServerDelegate {
   _FakeScreen({this.inKiosk = true});
 
   bool inKiosk;
-  bool usbPresent = true;
+
+  /// Where the screen writes: the drive, its own storage, or nowhere.
+  StorageMode storageMode = StorageMode.flash;
+
+  bool get usbPresent => storageMode == StorageMode.flash;
   int brightness = kDefaultBrightness;
   PlaylistManifest? stored;
   List<MediaFileInfo> files = const [];
@@ -35,8 +39,12 @@ class _FakeScreen implements ScreenServerDelegate {
   ScreenStatus get status => ScreenStatus(
         mode: PlayMode.both,
         usbPresent: usbPresent,
-        usbFreeBytes: usbPresent ? 8000000000 : 0,
-        usbTotalBytes: usbPresent ? 16000000000 : 0,
+        usbFreeBytes: storageMode == StorageMode.none ? 0 : 8000000000,
+        usbTotalBytes: storageMode == StorageMode.none ? 0 : 16000000000,
+        storageMode: storageMode,
+        storageReason: storageMode == StorageMode.none
+            ? 'مفيش مكان تخزين الشاشة قادرة تكتب عليه'
+            : '',
         playing: true,
         nowTitle: 'زيت ذرة',
         brightness: brightness,
@@ -518,15 +526,26 @@ void main() {
       final enough = await api.checkSpace(1024 * 1024);
       expect(enough.ok, isTrue);
       expect(enough.freeBytes, 8000000000);
+      expect(enough.storageMode, StorageMode.flash);
 
       final tooBig = await api.checkSpace(9000000000);
       expect(tooBig.ok, isFalse);
       expect(tooBig.error, contains('مش كافية'));
+      expect(tooBig.error, contains('الفلاشة'));
 
-      fake.usbPresent = false;
-      final noUsb = await api.checkSpace(1024);
-      expect(noUsb.ok, isFalse);
-      expect(noUsb.error, contains('الفلاشة غير موجودة'));
+      // مفيش فلاشة بس الشاشة شغالة على ذاكرتها: الفحص بيعدي، والمحتوى بيتبعت
+      // على الذاكرة بدل ما برنامج المدير يفتكر إن الشاشة مش قادرة تستقبل حاجة.
+      fake.storageMode = StorageMode.internal;
+      final onDevice = await api.checkSpace(1024);
+      expect(onDevice.ok, isTrue);
+      expect(onDevice.storageMode, StorageMode.internal);
+
+      fake.storageMode = StorageMode.none;
+      final nowhere = await api.checkSpace(1024);
+      expect(nowhere.ok, isFalse);
+      expect(nowhere.storageMode, StorageMode.none);
+      expect(nowhere.error, contains('مكان تخزين'));
+      expect(nowhere.error, isNot(contains('الفلاشة غير موجودة')));
     });
 
     test('الرفع بيبعت تقدم على الـWebSocket', () async {

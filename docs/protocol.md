@@ -92,6 +92,10 @@ GET /api/v1/status
   "usbPresent": true,
   "usbFreeBytes": 8210374656,
   "usbTotalBytes": 15931539456,
+  "storageMode": "flash",
+  "storageReason": "",
+  "freeBytes": 8210374656,
+  "totalBytes": 15931539456,
   "playing": true,
   "paused": false,
   "nowTitle": "جولة في المصنع",
@@ -107,6 +111,25 @@ GET /api/v1/status
 ```
 
 `paused: true` معناها إن الاستدعاء شغال والعرض متوقف مؤقتاً.
+
+### مكان التخزين: `storageMode`
+
+`usbPresent` لوحدها مش كفاية: الشاشة اللي شغالة من ذاكرتها (مفيش فلاشة) واللي
+مفيش عندها مكان تخزين خالص الاتنين `usbPresent: false`. الحقل اللي بيقول الحقيقة
+هو `storageMode`:
+
+| `storageMode` | معناه | `freeBytes` و`totalBytes` |
+|---|---|---|
+| `flash` | المحتوى على فلاشة الشاشة | مساحة الفلاشة |
+| `internal` | مفيش فلاشة في المدخل، والمحتوى على ذاكرة الشاشة نفسها، والشاشة بتستقبل محتوى جديد عادي | مساحة ذاكرة الشاشة |
+| `none` | مفيش أي مكان الشاشة قادرة تكتب عليه، وفي الحالة دي `storageReason` بيقول السبب بالعربي | صفر |
+
+- `freeBytes` و`totalBytes` هما مساحة المكان الشغال، أياً كان. `usbFreeBytes`
+  و`usbTotalBytes` لسه موجودين بنفس الأرقام للنسخ القديمة من برنامج المدير.
+- برنامج المدير يبص على `storageMode` الأول: `internal` معناها الشاشة شغالة
+  والمحتوى بيتبعت عادي، و`none` بس هي اللي معناها إن الشاشة مش هتقدر تستقبل
+  حاجة، وساعتها يعرض `storageReason` زي ما هو.
+- `usbPresent` فضلت معناها الحرفي: فيه فلاشة في مدخل الشاشة ولا لأ.
 
 ## 4. إرسال عرض من برنامج اللاب
 
@@ -207,16 +230,21 @@ GET /api/v1/media
 ```
 
 ```json
-{"usbPresent": true, "freeBytes": 8000000000, "totalBytes": 16000000000,
+{"usbPresent": true, "storageMode": "flash", "storageReason": "",
+ "freeBytes": 8000000000, "totalBytes": 16000000000,
  "media": [{"file": "zayt-thora.jpg", "bytes": 812345, "kind": "image"},
            {"file": "factory.mp4", "bytes": 24123456, "kind": "video"}]}
 ```
 
 - `media` فيها كل ملف على فلاشة الشاشة، بالحجم بالبايت والنوع (`image` أو
   `video`)، مرتّبة بالاسم.
-- الفلاشة مش راكبة: `usbPresent: false` و`media: []`، والشاشة شغالة على
-  الذاكرة الداخلية زي ما هي.
-- `freeBytes` و`totalBytes` هما مساحة الفلاشة نفسها، مش الذاكرة الداخلية.
+- `storageMode` هنا زي اللي في `/api/v1/status` بالحرف: `flash` أو `internal`
+  أو `none`. `media` فيها ملفات المكان الشغال، و`freeBytes` و`totalBytes` هما
+  مساحته هو.
+- فلاشة مش راكبة والشاشة على ذاكرتها: `storageMode: "internal"` و`usbPresent:
+  false`، والملفات اللي في `media` هي اللي على ذاكرة الشاشة.
+- مفيش أي مكان تخزين: `storageMode: "none"` و`media: []` و`storageReason` فيه
+  السبب.
 
 **ج) فحص المساحة قبل الرفع:**
 
@@ -227,9 +255,10 @@ POST /api/v1/space/check
 
 | الحالة | الرد |
 |---|---|
-| فيه مكان | `200` `{"ok": true, "freeBytes": 8000000000, "error": ""}` |
-| مفيش مكان | `409` `{"ok": false, "freeBytes": <الفاضي فعلاً>, "error": "المساحة على الفلاشة مش كافية للمحتوى الجديد. تقليل عدد الملفات من «برنامج المدير» أو تركيب فلاشة أكبر ثم إعادة الإرسال."}` |
-| مفيش فلاشة | `409` `{"ok": false, "freeBytes": 0, "error": "الفلاشة غير موجودة في مدخل الشاشة. تركيب فلاشة الشاشة في المدخل ثم إعادة المحاولة."}` |
+| فيه مكان | `200` `{"ok": true, "storageMode": "flash", "freeBytes": 8000000000, "error": ""}` |
+| مفيش مكان كفاية | `409` `{"ok": false, "storageMode": "flash", "freeBytes": <الفاضي فعلاً>, "error": "المساحة على الفلاشة مش كافية للمحتوى الجديد. تقليل عدد الملفات من «برنامج المدير» أو تركيب فلاشة أكبر ثم إعادة الإرسال."}` |
+| مفيش فلاشة بس فيه ذاكرة الشاشة | `200` `{"ok": true, "storageMode": "internal", "freeBytes": <فاضي الذاكرة>, "error": ""}` — الشاشة بتستقبل المحتوى على ذاكرتها |
+| مفيش أي مكان تخزين | `409` `{"ok": false, "storageMode": "none", "freeBytes": 0, "error": "الشاشة مفيش عندها مكان تخزين تكتب عليه دلوقتي. تركيب فلاشة في مدخل الشاشة ثم إعادة المحاولة."}` |
 
 - برنامج المدير بيجمع أحجام الملفات الجديدة ويبعت مجموعها في `bytes` قبل ما
   يبدأ الرفع، عشان ما يرفعش نص المحتوى ويقف في النص.
@@ -455,8 +484,9 @@ POST /api/v1/diagnostics/show     Authorization: Bearer <توكن المدير>
 
 - `GET` بيرجّع `{"screen": {...}, "diagnostics": {...}}`: `frames` (سطر مقروء)،
   `fps`، `jankyFrames`، `worstFrameMs`، `memoryMb`، `storage` (سطر لكل مكان
-  تخزين)، `contentPath`، `usbPresent`، `freeBytes`، `totalBytes`، `nowTitle`،
-  `nowPlaying`. الأرقام مقروءة من الجهاز نفسه وقت الطلب.
+  تخزين)، `contentPath`، `usbPresent`، `storageMode`، `storageReason`،
+  `freeBytes`، `totalBytes`، `nowTitle`، `nowPlaying`. الأرقام مقروءة من الجهاز
+  نفسه وقت الطلب.
 - `POST …/show` بيعرض نفس الأرقام على شاشة التلفزيون لمدة `seconds` (من 5 لـ600،
   الافتراضي 60)، وبيقفل لوحده. من توكن برنامج العرض بيرجع `403`.
 - كل الأرقام دي بتتقرا من برنامج المدير على اللابتوب من غير ما حد يلمس التلفزيون.

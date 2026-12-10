@@ -31,6 +31,17 @@ class MediaStore extends ChangeNotifier {
 
   bool get usbPresent => _root != null && !_fallback;
 
+  /// Where the content lives right now, in the one value the manager reads
+  /// instead of inferring it from [usbPresent].
+  StorageMode get storageMode {
+    if (_root == null) return StorageMode.none;
+    return _fallback ? StorageMode.internal : StorageMode.flash;
+  }
+
+  /// Why the screen has nowhere to write, in Arabic. Empty in every state but
+  /// [StorageMode.none].
+  String get storageReason => _root == null ? _error : '';
+
   /// True while the content lives on the screen's own storage because no flash
   /// drive is plugged in. The screen plays from here exactly as it plays from
   /// the drive, with no red box and no message of its own.

@@ -51,9 +51,11 @@ Future<void> main(List<String> arguments) async {
       final device = await _screen();
       final api = ScreenApi(baseUri: device.baseUri);
       final status = await api.status();
-      stdout.writeln('الوضع: ${status.mode.wire} — الفلاشة: ${status.usbPresent} — '
+      stdout.writeln('الوضع: ${status.mode.wire} — التخزين: '
+          '${status.storageMode.wire} — '
           'فاضي: ${formatBytes(status.usbFreeBytes)} — '
-          'شغال: ${status.playing} — اللي بيتعرض: ${status.nowTitle}');
+          'شغال: ${status.playing} — اللي بيتعرض: ${status.nowTitle}'
+          '${status.storageReason.isEmpty ? '' : ' — ${status.storageReason}'}');
       api.close();
     case 'pair':
       final options = pair.parse(args.rest.isEmpty ? const [] : args.rest);
