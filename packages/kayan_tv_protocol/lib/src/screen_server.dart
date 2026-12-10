@@ -683,23 +683,14 @@ class KayanScreenServer {
     // the manager never has to re-send a setting it did not touch.
     final now = delegate.status;
     final rawTicker = body['ticker'];
-    final incoming = rawTicker is Map
-        ? TickerConfig.fromJson(rawTicker.cast<String, Object?>())
-        : null;
-    // A client that has no ticker of its own still writes the empty one into
-    // every show it sends, so "switched off with no text" is the same thing as
-    // "said nothing": the line on the screen stays. A manager that wants the
-    // ticker gone switches it off while it still holds its text, which is a
-    // real instruction and is obeyed.
-    final saidNothing = incoming == null ||
-        (!incoming.enabled && incoming.text.trim().isEmpty);
+    // The ticker the manager sends is the ticker the screen shows: every show
+    // carries the whole line, and an empty text means the line is empty. Only a
+    // show that does not mention the ticker at all leaves the one on the screen
+    // alone, which is what keeps an older client from wiping it by accident.
     manifest = manifest.copyWith(
-      ticker: saidNothing
-          ? now.ticker
-          : TickerConfig.fromJson(
-              rawTicker as Map<String, Object?>,
-              base: now.ticker,
-            ),
+      ticker: rawTicker is Map
+          ? TickerConfig.fromJson(rawTicker.cast<String, Object?>())
+          : now.ticker,
     );
     if (body['muteVideo'] == null) {
       manifest = manifest.copyWith(muteVideo: now.muteVideo);

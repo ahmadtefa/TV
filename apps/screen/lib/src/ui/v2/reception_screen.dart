@@ -762,6 +762,7 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
     // Flutter paints an overflow stripe over the ticker.
     final height = KayanDesign.tickerBarHeight(widget.fontSize);
     final labelStyle = KayanDesign.tickerLabel.copyWith(color: style.color);
+    final lineDirection = Directionality.of(context);
     final labelWidth = (TextPainter(
       text: TextSpan(text: ScreenView.tickerLabel, style: labelStyle),
       textDirection: TextDirection.rtl,
@@ -835,14 +836,33 @@ class _TickerState extends State<_Ticker> with SingleTickerProviderStateMixin {
                       // text, its two blurred shadows included, was painted
                       // again on every frame, which is what made the line
                       // stutter on a slow box.
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: RepaintBoundary(
-                          child: Text(
-                            widget.text,
-                            style: style,
-                            maxLines: 1,
-                            softWrap: false,
+                      //
+                      // The box is pinned to the left with an explicit LTR
+                      // direction: Alignment.centerLeft flips to the right on an
+                      // RTL screen, which put the line's first word in the
+                      // middle of the strip. The line itself keeps the screen's
+                      // own direction.
+                      // The line is given its measured width so it keeps it:
+                      // inside the strip's own width a long line was squeezed
+                      // into the strip and painted from its middle. The box is
+                      // placed by the offset alone, and the text keeps the
+                      // screen's direction.
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: OverflowBox(
+                          minWidth: textWidth,
+                          maxWidth: textWidth,
+                          alignment: Alignment.centerLeft,
+                          child: RepaintBoundary(
+                            child: Directionality(
+                              textDirection: lineDirection,
+                              child: Text(
+                                widget.text,
+                                style: style,
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
+                            ),
                           ),
                         ),
                       ),
