@@ -1,0 +1,181 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kayan_screen/src/services/device_channel.dart';
+import 'package:kayan_screen/src/services/media_store.dart';
+import 'package:kayan_screen/src/ui/v2/reception_screen.dart';
+import 'package:kayan_screen/src/ui/v2/screen_state.dart';
+
+/// Where the content lives: the flash drive when one is plugged in, the
+/// screen's own storage when it is not, and back to the drive when it returns.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('kayan/tv');
+
+  setUpAll(() async {
+    final loader = FontLoader('Tajawal')
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Bold.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Tajawal-Medium.ttf'));
+    await loader.load();
+  });
+
+  late Directory flash;
+  late Directory device;
+
+  setUp(() {
+    flash = Directory.systemTemp.createTempSync('kayan-flash');
+    device = Directory.systemTemp.createTempSync('kayan-device');
+  });
+
+  tearDown(() {
+    for (final dir in [flash, device]) {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    }
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  void mockVolumes(List<Map<String, Object?>> volumes) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'volumes':
+          return volumes;
+        case 'space':
+          return {'freeBytes': 900, 'totalBytes': 1000};
+      }
+      return null;
+    });
+  }
+
+  Map<String, Object?> volume(String path,
+          {required bool removable, bool writable = true}) =>
+      {
+        'path': path,
+        'root': path,
+        'uuid': removable ? '1A2B-3C4D' : '',
+        'label': removable ? '1A2B-3C4D' : 'ذاكرة الجهاز',
+        'removable': removable,
+        'writable': writable,
+        'freeBytes': removable ? 15000 : 63000,
+        'totalBytes': removable ? 16000 : 64000,
+        'state': 'mounted',
+        'via': 'root',
+      };
+
+  test('الفلاشة هي الأولوية لما تكون راكبة', () async {
+    mockVolumes([
+      volume(device.path, removable: false),
+      volume(flash.path, removable: true),
+    ]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    expect(media.root, '${flash.path}/KayanTV');
+    expect(media.usbPresent, isTrue);
+    expect(media.onDeviceStorage, isFalse);
+    expect(media.volumeSummary, startsWith('من الفلاشة'));
+    expect(media.error, isEmpty);
+  });
+
+  test('من غير فلاشة الشاشة بتشتغل من ذاكرتها من غير أي رسالة خطأ', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    expect(media.root, '${device.path}/KayanTV');
+    expect(media.onDeviceStorage, isTrue);
+    expect(media.usbPresent, isFalse);
+    expect(media.error, isEmpty, reason: 'مفيش فلاشة مش مشكلة');
+    expect(media.storageLine, 'المحتوى على ذاكرة الشاشة');
+    expect(media.mediaDir?.existsSync(), isTrue);
+    expect(media.incomingDir?.existsSync(), isTrue);
+  });
+
+  test('شيل الفلاشة في نص التشغيل بيرجع للذاكرة، ورجوعها بيرجع للفلاشة', () async {
+    mockVolumes([
+      volume(device.path, removable: false),
+      volume(flash.path, removable: true),
+    ]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    expect(media.usbPresent, isTrue);
+
+    // الفلاشة اتشالت.
+    mockVolumes([volume(device.path, removable: false)]);
+    await media.refresh();
+    expect(media.usbPresent, isFalse);
+    expect(media.onDeviceStorage, isTrue);
+    expect(media.root, '${device.path}/KayanTV');
+
+    // رجعت تاني.
+    mockVolumes([
+      volume(device.path, removable: false),
+      volume(flash.path, removable: true),
+    ]);
+    await media.refresh();
+    expect(media.usbPresent, isTrue);
+    expect(media.root, '${flash.path}/KayanTV');
+  });
+
+  test('فلاشة للقراءة بس بتتخطى والذاكرة الداخلية بتشتغل', () async {
+    mockVolumes([
+      volume(device.path, removable: false),
+      volume(flash.path, removable: true, writable: false),
+    ]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    expect(media.onDeviceStorage, isTrue);
+    expect(media.root, '${device.path}/KayanTV');
+  });
+
+  test('مفيش أي مكان تخزين: رسالة واضحة مش فشل صامت', () async {
+    mockVolumes([]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    expect(media.root, isNull);
+    expect(media.mediaDir, isNull);
+    expect(media.error, isNotEmpty);
+    expect(media.volumeSummary, 'مفيش مكان تخزين');
+  });
+
+  testWidgets('سطر الحالة بيقول المحتوى فين', (tester) async {
+    tester.view.physicalSize = const Size(3420, 2160);
+    tester.view.devicePixelRatio = 2;
+
+    Future<void> shot(ScreenView view, String name) async {
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.rtl,
+        child: ReceptionScreen(view: view),
+      ));
+      await tester.pump();
+      await expectLater(
+        find.byType(ReceptionScreen),
+        matchesGoldenFile('goldens/$name.png'),
+      );
+    }
+
+    const base = ScreenView(
+      beaconLine: 'ببعت إشارة على 47801 · 192.168.1.24 · 148 إشارة',
+    );
+    // الشغال من الفلاشة.
+    await shot(
+      base.copyWith(volumeSummary: 'من الفلاشة · شايفة 2 مكان تخزين'),
+      '95-storage-flash',
+    );
+    // بعد ما الفلاشة اتشالت: شغال من ذاكرة الشاشة، بدون صندوق أحمر.
+    await shot(
+      base.copyWith(
+        volumeSummary: 'من ذاكرة الشاشة · شايفة 1 مكان تخزين',
+        storageNote: ScreenView.internalStorageNote,
+      ),
+      '96-storage-device',
+    );
+    // رجعت الفلاشة: نفس سطر الفلاشة.
+    await shot(
+      base.copyWith(volumeSummary: 'من الفلاشة · شايفة 2 مكان تخزين'),
+      '97-storage-flash-back',
+    );
+  });
+}

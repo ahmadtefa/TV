@@ -514,6 +514,11 @@ class _ScreenPageState extends State<ScreenPage> {
     if (media.mediaDir == null) {
       return (ScreenView.usbMissingTitle, ScreenView.usbMissingFix);
     }
+    // A storage that is nearly full says so on the screen itself: a show that
+    // stops halfway through a send is worse than a plain warning.
+    if (media.spaceLow) {
+      return (ScreenView.storageFullTitle, ScreenView.storageFullFix);
+    }
     final error = playbackErrorOf(service);
     if (error.contains('مساحة')) {
       return (ScreenView.usbFullTitle, ScreenView.usbFullFix);

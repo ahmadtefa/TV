@@ -327,9 +327,13 @@ class _StatusBar extends StatelessWidget {
           ),
           if (note.isNotEmpty) ...[
             const SizedBox(width: 28),
-            Text(
-              note,
-              style: KayanDesign.style(24, color: KayanDesign.secondary),
+            Flexible(
+              child: Text(
+                note,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KayanDesign.style(24, color: KayanDesign.secondary),
+              ),
             ),
           ],
           const Spacer(),
@@ -337,14 +341,20 @@ class _StatusBar extends StatelessWidget {
             Flexible(
               child: Text(
                 beacon,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: KayanDesign.style(22, color: KayanDesign.tertiary),
               ),
             ),
           if (summary.isNotEmpty) ...[
             const SizedBox(width: 20),
-            Text(
-              summary,
-              style: KayanDesign.style(22, color: KayanDesign.tertiary),
+            Flexible(
+              child: Text(
+                summary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KayanDesign.style(22, color: KayanDesign.tertiary),
+              ),
             ),
           ],
         ],

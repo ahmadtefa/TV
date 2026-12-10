@@ -288,10 +288,14 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
 
   Future<void> _checkUsb() async {
     final wasPresent = media.usbPresent;
+    final wasRoot = media.root;
     await media.refresh();
-    if (wasPresent != media.usbPresent) {
+    if (wasPresent != media.usbPresent || wasRoot != media.root) {
       _server?.broadcast(ScreenEvent(ScreenEvent.usbChanged, status.toJson()));
-      if (media.usbPresent && _settings.manifest.playlistId.isNotEmpty) {
+      // The content moved between the flash drive and the screen's own storage:
+      // play the same show from wherever it lives now, so a part whose file is
+      // not there says so instead of showing the old picture for ever.
+      if (media.root != null && _settings.manifest.playlistId.isNotEmpty) {
         try {
           await playback.applyManifest(_settings.manifest);
         } on Object catch (_) {

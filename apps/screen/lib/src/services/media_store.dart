@@ -30,6 +30,11 @@ class MediaStore extends ChangeNotifier {
   bool get usingFallback => _fallback;
 
   bool get usbPresent => _root != null && !_fallback;
+
+  /// True while the content lives on the screen's own storage because no flash
+  /// drive is plugged in. The screen plays from here exactly as it plays from
+  /// the drive, with no red box and no message of its own.
+  bool get onDeviceStorage => _root != null && _fallback;
   String? get root => _root;
   int get freeBytes => _freeBytes;
   int get totalBytes => _totalBytes;
@@ -67,9 +72,13 @@ class MediaStore extends ChangeNotifier {
   /// leading slash jumps to the wrong end of it.
   static String _ltr(String value) => '\u202A$value\u202C';
 
-  /// A short line for the status bar: how many places the screen can see.
-  String get volumeSummary =>
-      _scanned.isEmpty ? 'مش شايفة أي مكان تخزين' : 'شايفة ${_scanned.length} مكان تخزين';
+  /// A short line for the status bar: where the content is, and how many places
+  /// the screen can see.
+  String get volumeSummary {
+    if (_root == null) return 'مفيش مكان تخزين';
+    final where = _fallback ? 'من ذاكرة الشاشة' : 'من الفلاشة';
+    return '$where · شايفة ${_scanned.length} مكان تخزين';
+  }
 
   /// Picks the flash drive: a writable removable volume with room on it,
   /// largest free space first. The screen's own memory is never chosen, even
@@ -89,6 +98,13 @@ class MediaStore extends ChangeNotifier {
   }
 
   bool get spaceLow => _totalBytes > 0 && _freeBytes / _totalBytes < 0.1;
+
+  /// Where the content is right now, in one line for the status bar.
+  String get storageLine => switch (true) {
+        _ when _root == null => 'مفيش مكان تخزين',
+        _ when !_fallback => 'المحتوى على الفلاشة',
+        _ => 'المحتوى على ذاكرة الشاشة',
+      };
 
   Directory? get mediaDir => _root == null ? null : Directory('$_root/media');
   Directory? get incomingDir => _root == null ? null : Directory('$_root/incoming');
@@ -121,40 +137,66 @@ class MediaStore extends ChangeNotifier {
     return name;
   }
 
-  /// Picks the flash drive: a removable volume with room on it, largest free
-  /// space first. Falls back to the first volume that accepts writes.
+  /// The device's own storage: the volume Android keeps for the app, used while
+  /// no flash drive is plugged in.
+  static StorageVolume? pickDevice(List<StorageVolume> volumes) {
+    for (final volume in volumes) {
+      if (volume.removable) continue;
+      if (!volume.writable || volume.path.isEmpty) continue;
+      return volume;
+    }
+    return null;
+  }
+
+  /// Chooses where the content lives: the flash drive when one is plugged in
+  /// and accepts writes, otherwise the screen's own storage. A drive that is
+  /// mounted but read-only is passed over for the next candidate instead of
+  /// stopping the screen.
   Future<void> refresh() async {
     final volumes = await _channel.volumes();
     _scanned = volumes;
-    final best = pickBest(volumes);
-    if (best == null) {
-      await _useFallback(noFlashReason);
+    final flash = pickBest(volumes);
+    final device = pickDevice(volumes);
+    final candidates = <({StorageVolume volume, bool fallback})>[
+      if (flash != null) (volume: flash, fallback: false),
+      if (device != null && device.path != flash?.path)
+        (volume: device, fallback: true),
+    ];
+    if (candidates.isEmpty) {
+      await _useFallback(noStorageReason);
       return;
     }
-    final root = Directory('${best.path}/KayanTV');
-    try {
-      await Directory('${root.path}/media').create(recursive: true);
-      await Directory('${root.path}/incoming').create(recursive: true);
-    } on FileSystemException catch (error) {
-      await _useFallback('مش قادر أكتب على الفلاشة: ${error.osError?.message ?? ''}');
+    String lastError = '';
+    for (final candidate in candidates) {
+      final root = Directory('${candidate.volume.path}/KayanTV');
+      try {
+        await Directory('${root.path}/media').create(recursive: true);
+        await Directory('${root.path}/incoming').create(recursive: true);
+      } on FileSystemException catch (error) {
+        lastError = error.osError?.message ?? '';
+        continue;
+      }
+      _volume = candidate.volume;
+      _root = root.path;
+      _fallback = candidate.fallback;
+      final (free, total) = await _channel.spaceOf(candidate.volume.path);
+      _freeBytes = free;
+      _totalBytes = total;
+      _error = '';
+      notifyListeners();
       return;
     }
-    _volume = best;
-    _root = root.path;
-    _fallback = false;
-    final (free, total) = await _channel.spaceOf(best.path);
-    _freeBytes = free;
-    _totalBytes = total;
-    _error = '';
-    notifyListeners();
+    await _useFallback(
+        'مش قادر أكتب على أي مكان تخزين${lastError.isEmpty ? '' : ': $lastError'}');
   }
 
-  /// What the screen says when there is no flash drive to write to.
-  static const String noFlashReason =
-      'الفلاشة مش راكبة — الشاشة مش بتخزن على الذاكرة الداخلية';
+  /// What the screen says when neither the flash drive nor the device storage
+  /// accepts writes.
+  static const String noStorageReason =
+      'مفيش مكان تخزين الشاشة قادرة تكتب عليه';
 
-  /// No flash drive means no storage. The screen says so plainly instead of
-  /// quietly keeping the manager's files inside the device.
+  /// Nowhere to write at all. The screen says so plainly instead of failing
+  /// silently.
   Future<void> _useFallback(String reason) async {
     _root = null;
     _volume = null;
@@ -172,7 +214,7 @@ class MediaStore extends ChangeNotifier {
   Future<void> saveUpload(String name, Stream<List<int>> data) async {
     final incoming = incomingDir;
     if (incoming == null) {
-      throw StateError(noFlashReason);
+      throw StateError(noStorageReason);
     }
     await incoming.create(recursive: true);
     final partial = File('${incoming.path}/$name.part');
@@ -197,7 +239,7 @@ class MediaStore extends ChangeNotifier {
     final media = mediaDir;
     final incoming = incomingDir;
     if (media == null || incoming == null) {
-      throw StateError(noFlashReason);
+      throw StateError(noStorageReason);
     }
     final wanted = manifest.allItems.map((item) => item.file).toSet();
     final saved = <String>[];

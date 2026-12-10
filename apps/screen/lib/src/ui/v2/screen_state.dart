@@ -430,13 +430,20 @@ class ScreenView {
       'طريقة التصحيح: التأكد من وصلة اللابتوب ومن الفلاشة ثم إعادة الإرسال من «برنامج المدير».';
 
   static const String usbMissingTitle =
-      'المشكلة: الفلاشة غير موجودة في مدخل الشاشة.';
+      'المشكلة: الشاشة مش لاقية مكان تخزين تكتب عليه.';
   static const String usbMissingFix =
-      'طريقة التصحيح: تركيب فلاشة في مدخل الشاشة، والشاشة هتلقطها لوحدها في أقل من دقيقة. '
-      'الشاشة مش بتخزن أي صورة أو فيديو على الذاكرة الداخلية، فلازم فلاشة.';
+      'طريقة التصحيح: ركّب فلاشة في مدخل الشاشة، والشاشة هتلقطها لوحدها في أقل من دقيقة، '
+      'أو فرّغ مساحة على ذاكرة الشاشة.';
 
-  /// Status-bar line while there is no flash drive to store the content on.
-  static const String internalStorageNote = 'مفيش فلاشة — مفيش تخزين داخلي';
+  /// Status-bar line while the content lives on the screen's own storage
+  /// because no flash drive is plugged in.
+  static const String internalStorageNote = 'مفيش فلاشة';
+
+  static const String storageFullTitle =
+      'المشكلة: مساحة التخزين على الشاشة قربت تخلص.';
+  static const String storageFullFix =
+      'طريقة التصحيح: قلّل عدد الملفات من «برنامج المدير»، أو ركّب فلاشة، '
+      'أو فرّغ مساحة على الشاشة.';
 
   static const String usbFullTitle =
       'المشكلة: المساحة على الفلاشة مش كافية للمحتوى الجديد.';
