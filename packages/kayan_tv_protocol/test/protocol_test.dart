@@ -270,6 +270,61 @@ void main() {
     expect(token, 'token-manager');
   });
 
+  test('مانيفست من نسخة مدير قديمة مش بيمسح الشاشة', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final manager =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(manager.close);
+    final token =
+        await manager.pair(pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    // عرض حديث: أجزاء + تيكر + كتم.
+    await manager.apply(const PlaylistManifest(
+      playlistId: 'pl-new',
+      revision: 5,
+      ticker: TickerConfig(enabled: true, text: 'عروض الأسبوع', speed: 90),
+      muteVideo: true,
+      layout: LayoutSpec(
+        id: 'layout-1',
+        explicitSlots: true,
+        slots: [
+          SlotSpec(id: 'slot-1', kind: SlotKind.video, files: ['a.mp4']),
+        ],
+      ),
+    ));
+    expect(delegate.lastManifest?.ticker.text, 'عروض الأسبوع');
+
+    // عميل قديم: mode + images + videos بس، من غير تيكر ولا كتم ولا أجزاء.
+    final client = HttpClient();
+    addTearDown(client.close);
+    final request = await client.postUrl(
+        Uri.parse('http://127.0.0.1:${device.port}/api/v1/apply'));
+    request.headers.set('Authorization', 'Bearer $token');
+    request.headers.contentType = ContentType.json;
+    request.write('{"playlistId":"pl-old","revision":6,"mode":"both",'
+        '"images":[{"file":"a.jpg","kind":"image"}],'
+        '"videos":[{"file":"b.mp4","kind":"video"}]}');
+    final response = await request.close();
+    final body = jsonDecode(await response.transform(utf8.decoder).join())
+        as Map<String, Object?>;
+
+    expect(response.statusCode, 200, reason: '$body');
+    final applied = delegate.lastManifest!;
+    // الشاشة فضلت شغالة: الصور والفيديو وصلوا والأجزاء اتحوّلت من mode.
+    expect(applied.images.map((item) => item.file), contains('a.jpg'));
+    expect(applied.videos.map((item) => item.file), contains('b.mp4'));
+    expect(applied.effectiveSlots, isNotEmpty);
+    // واللي العميل القديم مش بيعرفه فضل زي ما هو بدل ما يتصفّر.
+    expect(applied.ticker.text, 'عروض الأسبوع');
+    expect(applied.ticker.speed, 90);
+    expect(applied.muteVideo, isTrue);
+  });
+
   test('مانيفست من غير تيكر بيسيب تيكر الشاشة زي ما هو', () async {
     final delegate = _FakeDelegate(device);
     final server =
