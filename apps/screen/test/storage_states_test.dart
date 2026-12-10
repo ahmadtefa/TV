@@ -194,6 +194,29 @@ void main() {
         isTrue);
   });
 
+  test('رفع ملف ثم قراءة القايمة فوراً بيرجّعه', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+
+    await media.saveUpload(
+        'kayan-1.jpeg', Stream.value([0xFF, 0xD8, 0xFF, 0xE0]));
+    final afterUpload = await media.listFiles();
+    final listed = afterUpload.where((f) => f.file == 'kayan-1.jpeg');
+    expect(listed, hasLength(1), reason: 'الملف اترفع، لازم يبان في القايمة');
+    expect(listed.first.pending, isTrue);
+    expect(listed.first.kind, MediaKind.image);
+
+    // وبعد ما عرض يسمّيه، بيفضل في القايمة بس مش pending.
+    await media.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      images: [MediaItem(file: 'kayan-1.jpeg', kind: MediaKind.image)],
+    ));
+    final afterApply = await media.listFiles();
+    final applied = afterApply.firstWhere((f) => f.file == 'kayan-1.jpeg');
+    expect(applied.pending, isFalse);
+  });
+
   test('عرض بينزّل ملف مش من ضمنه مايمسحوش، فالعرض اللي بعده بيلاقيه', () async {
     mockVolumes([volume(device.path, removable: false)]);
     final media = MediaStore(DeviceChannel());

@@ -357,6 +357,50 @@ class MediaStore extends ChangeNotifier {
         'ابعت العرض بأسماء الملفات دي، أو ابعت $name تاني وبعدها ابعت العرض.';
   }
 
+  /// Every file the screen holds: the ones a show plays and the ones the
+  /// manager sent that no show names yet.
+  ///
+  /// The manager confirms an upload by reading this list, so an upload that
+  /// arrived has to appear here at once. Listing only `media/` is what made a
+  /// push stop with «الشاشة مش شايفة الملف» after the file had been received:
+  /// an upload lands in `incoming/` and only moves to `media/` when a show
+  /// names it.
+  Future<List<MediaFileInfo>> listFiles(
+      [Map<String, MediaKind> known = const {}]) async {
+    final out = <MediaFileInfo>[];
+    final seen = <String>{};
+    for (final dir in [mediaDir, incomingDir]) {
+      if (dir == null || !await dir.exists()) continue;
+      final pending = dir.path == incomingDir?.path;
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.last;
+        if (name.endsWith('.part')) continue;
+        if (!seen.add(name)) continue;
+        try {
+          final stat = await entity.stat();
+          out.add(MediaFileInfo(
+            file: name,
+            bytes: stat.size,
+            kind: known[name] ?? kindFromName(name),
+            pending: pending,
+          ));
+        } on FileSystemException {
+          // A file that vanished mid-listing is simply not there any more.
+        }
+      }
+    }
+    out.sort((a, b) => a.file.compareTo(b.file));
+    return out;
+  }
+
+  /// The kind a file name implies, for a file no show has named yet.
+  static MediaKind kindFromName(String name) {
+    final lower = name.toLowerCase();
+    const videoEndings = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi'];
+    return videoEndings.any(lower.endsWith) ? MediaKind.video : MediaKind.image;
+  }
+
   File fileFor(String name) => File('${_root ?? ''}/media/$name');
 
   /// Writes one upload to the incoming folder. The file only moves into

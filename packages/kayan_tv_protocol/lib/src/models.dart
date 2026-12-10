@@ -1782,11 +1782,16 @@ class MediaFileInfo {
     required this.file,
     required this.bytes,
     this.kind = MediaKind.image,
+    this.pending = false,
   });
 
   final String file;
   final int bytes;
   final MediaKind kind;
+
+  /// True for a file the manager sent that no show names yet: it is on the
+  /// screen, and it is not being played.
+  final bool pending;
 
   factory MediaFileInfo.fromJson(Map<String, Object?> json) => MediaFileInfo(
         file: json['file'] as String? ?? '',
@@ -1794,10 +1799,15 @@ class MediaFileInfo {
         kind: json['kind'] == MediaKind.video.wire
             ? MediaKind.video
             : MediaKind.image,
+        pending: json['pending'] as bool? ?? false,
       );
 
-  Map<String, Object?> toJson() =>
-      {'file': file, 'bytes': bytes, 'kind': kind.wire};
+  Map<String, Object?> toJson() => {
+        'file': file,
+        'bytes': bytes,
+        'kind': kind.wire,
+        'pending': pending,
+      };
 }
 
 /// What `GET /api/v1/media` answers: the files on the flash drive and the

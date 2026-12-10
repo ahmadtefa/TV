@@ -510,39 +510,14 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
   @override
   PlaylistManifest? get savedPlaylist => _settings.manifest;
 
-  /// Every file on the flash drive with its size, so the manager can see what
-  /// the screen really holds before sending anything new.
+  /// Every file the screen holds with its size, so the manager can see what
+  /// the screen really has before sending anything new, and can confirm that a
+  /// file it just sent arrived. Uploads no show names yet are marked
+  /// `pending`.
   @override
-  Future<List<MediaFileInfo>> listMedia() async {
-    final dir = media.mediaDir;
-    if (dir == null || !await dir.exists()) return const [];
-    final kinds = <String, MediaKind>{
-      for (final item in _settings.manifest.allItems) item.file: item.kind,
-    };
-    final files = <MediaFileInfo>[];
-    await for (final entity in dir.list()) {
-      if (entity is! File) continue;
-      final name = entity.uri.pathSegments.last;
-      try {
-        final stat = await entity.stat();
-        files.add(MediaFileInfo(
-          file: name,
-          bytes: stat.size,
-          kind: kinds[name] ?? _kindFromName(name),
-        ));
-      } on FileSystemException {
-        // A file that vanished mid-listing is simply not there any more.
-      }
-    }
-    files.sort((a, b) => a.file.compareTo(b.file));
-    return files;
-  }
-
-  MediaKind _kindFromName(String name) {
-    final lower = name.toLowerCase();
-    const videoEndings = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi'];
-    return videoEndings.any(lower.endsWith) ? MediaKind.video : MediaKind.image;
-  }
+  Future<List<MediaFileInfo>> listMedia() => media.listFiles(<String, MediaKind>{
+        for (final item in _settings.manifest.allItems) item.file: item.kind,
+      });
 
   @override
   Future<void> receiveUpload(String file, Stream<List<int>> data) async {
