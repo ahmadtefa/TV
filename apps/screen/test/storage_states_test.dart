@@ -194,6 +194,33 @@ void main() {
         isTrue);
   });
 
+  test('عرض بينزّل ملف مش من ضمنه مايمسحوش، فالعرض اللي بعده بيلاقيه', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await media.saveUpload('1.jpeg', Stream.value([0xFF, 0xD8, 0xFF, 0xE0]));
+    await media.saveUpload('2.jpeg', Stream.value([0xFF, 0xD8, 0xFF, 0xE1]));
+
+    // المدير بعت العرض وفيه 1.jpeg بس، و2.jpeg لسه في مجلد الاستلام.
+    await media.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      images: [MediaItem(file: '1.jpeg', kind: MediaKind.image)],
+    ));
+    expect(File('${device.path}/KayanTV/incoming/2.jpeg').existsSync(), isTrue,
+        reason: 'ملف لسه طازة، مش من حق العرض يمسحه');
+
+    // ضاف 2.jpeg وبعت العرض تاني: بيلاقيه وبيشتغل.
+    final second = await media.apply(const PlaylistManifest(
+      playlistId: 'pl-2',
+      images: [
+        MediaItem(file: '1.jpeg', kind: MediaKind.image),
+        MediaItem(file: '2.jpeg', kind: MediaKind.image),
+      ],
+    ));
+    expect(second.savedFiles, ['2.jpeg']);
+    expect(File('${device.path}/KayanTV/media/2.jpeg').existsSync(), isTrue);
+  });
+
   test('ملف مش موجود خالص: رفض عربي بيقول الشاشة عندها إيه', () async {
     mockVolumes([volume(device.path, removable: false)]);
     final media = MediaStore(DeviceChannel());

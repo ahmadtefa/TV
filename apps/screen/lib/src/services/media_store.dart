@@ -253,6 +253,12 @@ class MediaStore extends ChangeNotifier {
   static const String noStorageReason =
       'مفيش مكان تخزين الشاشة قادرة تكتب عليه';
 
+  /// How long an upload the show did not name is kept in `incoming/` before it
+  /// is cleared away. Long enough for a manager that edits the playlist after
+  /// sending, short enough that a forgotten upload does not sit on the drive
+  /// for ever.
+  static const Duration staleUploadAge = Duration(hours: 6);
+
   /// Nowhere to write at all. The screen says so plainly instead of failing
   /// silently.
   Future<void> _useFallback(String reason) async {
@@ -431,10 +437,21 @@ class MediaStore extends ChangeNotifier {
       await entity.delete();
       deleted.add(name);
     }
+    // An upload the show does not name is kept for a while instead of being
+    // deleted at once: a manager that sends its files first and then edits the
+    // playlist applies a show that names some of them, and the next show names
+    // the rest. Deleting the rest here is what made the second show fail with
+    // «الملف … مش موجود على الشاشة» for a file the screen had just taken.
+    final cutoff = DateTime.now().subtract(staleUploadAge);
     await for (final entity in incoming.list()) {
       if (entity is! File) continue;
       final name = entity.uri.pathSegments.last;
       if (wanted.contains(name)) continue;
+      try {
+        if ((await entity.stat()).modified.isAfter(cutoff)) continue;
+      } on FileSystemException {
+        continue;
+      }
       await entity.delete();
     }
 
