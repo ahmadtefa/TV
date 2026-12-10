@@ -113,8 +113,10 @@ class _FakeDelegate implements ScreenServerDelegate {
     return ended;
   }
 
+  TickerConfig? lastTicker;
+
   @override
-  Future<void> setTicker(TickerConfig ticker) async {}
+  Future<void> setTicker(TickerConfig ticker) async => lastTicker = ticker;
 
   String exitPassword = '2468';
 
@@ -370,6 +372,47 @@ void main() {
         '"ticker":{"enabled":false,"text":""}}');
     expect(delegate.lastManifest?.ticker.text, isEmpty);
     expect(delegate.lastManifest?.ticker.enabled, isFalse);
+  });
+
+  test('أمر الشريط بيوصل بنفسه، سواء الحقول فوق أو جوّه ticker', () async {
+    final delegate = _FakeDelegate(device);
+    final server =
+        KayanScreenServer(delegate: delegate, port: device.port, pin: '123456');
+    await server.start();
+    addTearDown(server.stop);
+
+    final manager =
+        ScreenApi(baseUri: Uri.parse('http://127.0.0.1:${device.port}'));
+    addTearDown(manager.close);
+    final token = await manager.pair(
+        pin: '123456', client: 'manager', name: 'برنامج المدير');
+
+    final client = HttpClient();
+    addTearDown(client.close);
+    Future<void> postTicker(String body) async {
+      final request = await client.postUrl(
+          Uri.parse('http://127.0.0.1:${device.port}/api/v1/ticker'));
+      request.headers.set('Authorization', 'Bearer $token');
+      request.headers.contentType = ContentType.json;
+      request.write(body);
+      final response = await request.close();
+      await response.drain<void>();
+      expect(response.statusCode, 200);
+    }
+
+    // الحقول فوق زي ما الـendpoint موصوف.
+    await postTicker('{"enabled":true,"text":"عروض الأسبوع"}');
+    expect(delegate.lastTicker?.text, 'عروض الأسبوع');
+    expect(delegate.lastTicker?.enabled, isTrue);
+
+    // مدير بيلفّهم جوّه ticker: الشاشة تفهمهم بدل ما ترد ok ومايحصلش حاجة.
+    await postTicker('{"ticker":{"enabled":true,"text":"خصم ٢٥٪"}}');
+    expect(delegate.lastTicker?.text, 'خصم ٢٥٪');
+
+    // إطفاء صريح: الشريط يختفي.
+    await postTicker('{"enabled":false,"text":""}');
+    expect(delegate.lastTicker?.enabled, isFalse);
+    expect(delegate.lastTicker?.text, isEmpty);
   });
 
   test('المدير اللي بيبعت ping بتوكنه بيبان متصل، والسكوت الطويل بيطفي النور',

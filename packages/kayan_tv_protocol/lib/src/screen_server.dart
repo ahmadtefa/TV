@@ -341,8 +341,15 @@ class KayanScreenServer {
       }
       if (request.method == 'POST' && path == '/api/v1/ticker') {
         final body = await _readJson(request);
+        // The ticker fields arrive at the top of the body; a client that wraps
+        // them in `{"ticker": {...}}` is read the same way instead of being
+        // answered `ok` while nothing changes on the screen.
+        final wrapped = body['ticker'];
+        final fields = wrapped is Map
+            ? wrapped.cast<String, Object?>()
+            : body;
         await delegate.setTicker(
-          TickerConfig.fromJson(body, base: delegate.status.ticker),
+          TickerConfig.fromJson(fields, base: delegate.status.ticker),
         );
         return await _json(request, 200, {'ok': true});
       }
