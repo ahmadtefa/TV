@@ -302,23 +302,47 @@ class MediaStore extends ChangeNotifier {
     return await _sameFileOtherName(name);
   }
 
+  /// The name with every invisible formatting character taken out: the bidi
+  /// marks and isolates, zero-width characters and soft hyphens, and the
+  /// whitespace around it.
+  ///
+  /// The manager builds a file name inside an Arabic sentence, and an RTL mark
+  /// that travels with it leaves a name that looks identical on screen while
+  /// the file on the card carries no such mark. The screen then answers that a
+  /// file it is holding is missing, which is what happened with
+  /// `IMG_2221.MOV-1797085366746290`: the very name in the refusal was in the
+  /// list the same refusal printed.
+  static String cleanName(String name) {
+    final buffer = StringBuffer();
+    for (final rune in name.runes) {
+      final invisible = (rune >= 0x200B && rune <= 0x200F) ||
+          (rune >= 0x202A && rune <= 0x202E) ||
+          (rune >= 0x2066 && rune <= 0x2069) ||
+          rune == 0xFEFF ||
+          rune == 0x00AD;
+      if (invisible) continue;
+      buffer.writeCharCode(rune);
+    }
+    return buffer.toString().trim();
+  }
+
   /// A file name without the send stamp the manager puts on it, such as
   /// `IMG_2221.MOV-1797085366746290`. The stamp is the send time in
   /// microseconds, so the same file can arrive under a different name on every
   /// attempt while the show keeps the name it was given.
   static String baseName(String name) =>
-      name.replaceFirst(RegExp(r'-\d{6,}$'), '');
+      cleanName(name).replaceFirst(RegExp(r'-\d{6,}$'), '');
 
-  /// The same file under a name with another send stamp. The manager uploads
-  /// `IMG_2221.MOV-1797085366746290` and a show can name it with the stamp of
-  /// its own attempt; the two names are one file.
+  /// The same file under a name with another send stamp, or under a name that
+  /// carries an invisible character the show's name does not. The manager
+  /// uploads `IMG_2221.MOV-1797085366746290` and a show can name it with the
+  /// stamp of its own attempt; the two names are one file.
   ///
   /// Only a single candidate is accepted. Two files that differ only in their
   /// stamp would be a guess between two videos, and the screen says it does not
   /// have the file instead of playing the wrong one.
   Future<File?> _sameFileOtherName(String name) async {
     final wanted = baseName(name);
-    if (wanted == name) return null;
     final matches = <File>[];
     Future<void> scan(Directory dir) async {
       if (!await dir.exists()) return;
@@ -326,7 +350,8 @@ class MediaStore extends ChangeNotifier {
         if (entity is! File) continue;
         final other = entity.uri.pathSegments.last;
         if (other == name || other.endsWith('.part')) continue;
-        if (baseName(other) != wanted) continue;
+        final cleaned = cleanName(other);
+        if (cleaned != name && baseName(cleaned) != wanted) continue;
         if (matches.any((file) => file.path == entity.path)) continue;
         matches.add(entity);
       }
@@ -361,14 +386,37 @@ class MediaStore extends ChangeNotifier {
     final where = _ltr(_root ?? 'مفيش مكان تخزين');
     final why = _rejectedWhy(name);
     final hint = _videoHint(name);
+    final hidden = _hiddenNameNote(name, have);
     if (have.isEmpty) {
       return 'الشاشة مفيهاش أي ملف في $where. '
           'ابعت الملف $name تاني من «برنامج المدير» وبعدها ابعت العرض.'
-          '$why$hint';
+          '$hidden$why$hint';
     }
     return 'الشاشة عندها في $where: ${have.join('، ')}. '
         'ابعت العرض بأسماء الملفات دي، أو ابعت $name تاني وبعدها ابعت العرض.'
-        '$why$hint';
+        '$hidden$why$hint';
+  }
+
+  /// Says it out loud when the name the show asked for matches files the
+  /// screen holds once the send stamp and the invisible characters are gone:
+  /// the names look the same, and the reason none was chosen is that more than
+  /// one matched.
+  String _hiddenNameNote(String name, List<String> have) {
+    final wanted = baseName(name);
+    final same = <String>[];
+    for (final other in have) {
+      if (other == name) continue;
+      if (baseName(other) != wanted) continue;
+      same.add(other);
+    }
+    if (same.isEmpty) return '';
+    final hidden = same.any((other) => cleanName(other) != other);
+    final why = hidden
+        ? 'والفرق إن فيهم حروف مخفية (علامة اتجاه أو مسافة)'
+        : 'ونفس الاسم بعد شيل لاحقة الإرسال';
+    final names = same.map((other) => '«$other»').join('، ');
+    return ' وفيه على الشاشة $names — $why، وأكتر من ملف فالشاشة مااختارتش '
+        'واحد فيهم لوحدها. امسح الملفات الزيادة أو ابعت العرض بالاسم الصح.';
   }
 
   /// The reason the screen refused this very file when it arrived, if it did.
@@ -442,7 +490,10 @@ class MediaStore extends ChangeNotifier {
 
   /// Writes one upload to the incoming folder. The file only moves into
   /// `media/` when a manifest that names it is applied.
-  Future<void> saveUpload(String name, Stream<List<int>> data) async {
+  Future<void> saveUpload(String rawName, Stream<List<int>> data) async {
+    // A name that arrives with a bidi mark or a stray space is stored without
+    // it, so the file on the card can always be found by its plain name.
+    final name = cleanName(rawName);
     final incoming = incomingDir;
     if (incoming == null) {
       throw ScreenRejection(
@@ -484,22 +535,26 @@ class MediaStore extends ChangeNotifier {
         fix: 'تركيب فلاشة في مدخل الشاشة ثم إعادة إرسال العرض.',
       );
     }
-    final wanted = manifest.allItems.map((item) => item.file).toSet();
+    final wanted =
+        manifest.allItems.map((item) => cleanName(item.file)).toSet();
     final saved = <String>[];
     final deleted = <String>[];
 
     for (final item in manifest.allItems) {
-      final target = File('${media.path}/${item.file}');
-      var source = File('${incoming.path}/${item.file}');
+      // The name the file is stored under, with the invisible characters the
+      // show's name may carry taken out.
+      final file = cleanName(item.file);
+      final target = File('${media.path}/$file');
+      var source = File('${incoming.path}/$file');
       if (!await source.exists()) {
         // The screen can move between the flash drive and its own storage
         // between the upload and the show. The file the manager just sent is
         // still there, in the same folder on the other place, so the show is
         // carried out instead of being refused for a file that is present.
-        source = await _findUpload(item.file) ?? source;
+        source = await _findUpload(file) ?? source;
       }
       if (await source.exists()) {
-        await VideoCheck.check(source, item.file);
+        await VideoCheck.check(source, file);
         if (await target.exists()) await target.delete();
         try {
           await source.rename(target.path);

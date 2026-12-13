@@ -273,6 +273,67 @@ void main() {
     );
   });
 
+  test('اسم فيه علامة اتجاه مخفية بيلاقي الملف بنفس الاسم النضيف', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await media.saveUpload(
+        'IMG_2221.MOV-1797085366746290', Stream.value([1, 2, 3]));
+    // الاسم اللي جاي من العرض فيه علامة اتجاه في الآخر، وشكله زي اللي على
+    // الشاشة بالحرف.
+    expect(MediaStore.cleanName('IMG_2221.MOV-1797085366746290\u200F'),
+        'IMG_2221.MOV-1797085366746290');
+
+    final result = await media.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      videos: [
+        MediaItem(
+            file: 'IMG_2221.MOV-1797085366746290\u200F',
+            kind: MediaKind.video),
+      ],
+    ));
+    expect(result.savedFiles, ['IMG_2221.MOV-1797085366746290\u200F']);
+    expect(
+        File('${device.path}/KayanTV/media/IMG_2221.MOV-1797085366746290')
+            .existsSync(),
+        isTrue);
+  });
+
+  test('ملف على الشاشة اسمه فيه حرف مخفي والعرض باسم نضيف', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    final odd = File('${device.path}/KayanTV/incoming/1.jpeg\u200F');
+    odd.writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xE0]);
+
+    final result = await media.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      images: [MediaItem(file: '1.jpeg-999999', kind: MediaKind.image)],
+    ));
+    expect(result.savedFiles, ['1.jpeg-999999']);
+    expect(File('${device.path}/KayanTV/media/1.jpeg-999999').existsSync(), isTrue);
+  });
+
+  test('اكتر من مرشح بعد شيل الحروف المخفية: مفيش تخمين والرد بيقول السبب',
+      () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    File('${device.path}/KayanTV/incoming/1.jpeg\u200F')
+        .writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xE0]);
+    File('${device.path}/KayanTV/incoming/1.jpeg')
+        .writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xE1]);
+
+    await expectLater(
+      media.apply(const PlaylistManifest(
+        playlistId: 'pl-1',
+        images: [MediaItem(file: '1.jpeg-777777', kind: MediaKind.image)],
+      )),
+      throwsA(isA<ScreenRejection>()
+          .having((e) => e.fix, 'fix', contains('حروف مخفية'))),
+    );
+  });
+
   test('عرض بينزّل ملف مش من ضمنه مايمسحوش، فالعرض اللي بعده بيلاقيه', () async {
     mockVolumes([volume(device.path, removable: false)]);
     final media = MediaStore(DeviceChannel());
