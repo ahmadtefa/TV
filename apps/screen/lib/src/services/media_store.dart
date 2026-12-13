@@ -25,6 +25,11 @@ class MediaStore extends ChangeNotifier {
   bool _fallback = false;
   List<StorageVolume> _scanned = const [];
 
+  /// The last uploads the screen refused, by name, and why. Bounded so a
+  /// screen that runs for months does not grow a list of every bad file.
+  final Map<String, String> _rejected = {};
+  static const int _rejectedKept = 20;
+
   /// True while the screen runs on the device's own storage because no flash
   /// drive is plugged in.
   bool get usingFallback => _fallback;
@@ -297,37 +302,42 @@ class MediaStore extends ChangeNotifier {
     return await _sameFileOtherName(name);
   }
 
-  /// The manager uploads a picture as `1.jpeg` and names it in the show as
-  /// `1.jpeg-1796934881496968`. The two names are the same file, and there is
-  /// only one candidate, so the show is carried out. Two candidates would be a
-  /// guess between two pictures, and that is not done.
+  /// A file name without the send stamp the manager puts on it, such as
+  /// `IMG_2221.MOV-1797085366746290`. The stamp is the send time in
+  /// microseconds, so the same file can arrive under a different name on every
+  /// attempt while the show keeps the name it was given.
+  static String baseName(String name) =>
+      name.replaceFirst(RegExp(r'-\d{6,}$'), '');
+
+  /// The same file under a name with another send stamp. The manager uploads
+  /// `IMG_2221.MOV-1797085366746290` and a show can name it with the stamp of
+  /// its own attempt; the two names are one file.
+  ///
+  /// Only a single candidate is accepted. Two files that differ only in their
+  /// stamp would be a guess between two videos, and the screen says it does not
+  /// have the file instead of playing the wrong one.
   Future<File?> _sameFileOtherName(String name) async {
+    final wanted = baseName(name);
+    if (wanted == name) return null;
     final matches = <File>[];
-    for (final dir in [incomingDir, mediaDir]) {
-      if (dir == null || !await dir.exists()) continue;
+    Future<void> scan(Directory dir) async {
+      if (!await dir.exists()) return;
       await for (final entity in dir.list()) {
         if (entity is! File) continue;
         final other = entity.uri.pathSegments.last;
-        if (other == name) continue;
-        if (other.endsWith('.part')) continue;
-        if (name.startsWith('$other-') || other.startsWith('$name-')) {
-          matches.add(entity);
-        }
+        if (other == name || other.endsWith('.part')) continue;
+        if (baseName(other) != wanted) continue;
+        if (matches.any((file) => file.path == entity.path)) continue;
+        matches.add(entity);
       }
+    }
+
+    for (final dir in [incomingDir, mediaDir]) {
+      if (dir != null) await scan(dir);
     }
     for (final root in _otherRoots) {
       for (final folder in const ['incoming', 'media']) {
-        final dir = Directory('$root/$folder');
-        if (!await dir.exists()) continue;
-        await for (final entity in dir.list()) {
-          if (entity is! File) continue;
-          final other = entity.uri.pathSegments.last;
-          if (other == name) continue;
-          if (other.endsWith('.part')) continue;
-          if (name.startsWith('$other-') || other.startsWith('$name-')) {
-            matches.add(entity);
-          }
-        }
+        await scan(Directory('$root/$folder'));
       }
     }
     if (matches.length != 1) return null;
@@ -349,12 +359,37 @@ class MediaStore extends ChangeNotifier {
       }
     }
     final where = _ltr(_root ?? 'مفيش مكان تخزين');
+    final why = _rejectedWhy(name);
+    final hint = _videoHint(name);
     if (have.isEmpty) {
       return 'الشاشة مفيهاش أي ملف في $where. '
-          'ابعت الملف $name تاني من «برنامج المدير» وبعدها ابعت العرض.';
+          'ابعت الملف $name تاني من «برنامج المدير» وبعدها ابعت العرض.'
+          '$why$hint';
     }
     return 'الشاشة عندها في $where: ${have.join('، ')}. '
-        'ابعت العرض بأسماء الملفات دي، أو ابعت $name تاني وبعدها ابعت العرض.';
+        'ابعت العرض بأسماء الملفات دي، أو ابعت $name تاني وبعدها ابعت العرض.'
+        '$why$hint';
+  }
+
+  /// The reason the screen refused this very file when it arrived, if it did.
+  /// A video the screen cannot decode never lands, so the show that names it
+  /// would otherwise be told only that the file is missing.
+  String _rejectedWhy(String name) {
+    final wanted = baseName(name);
+    for (final entry in _rejected.entries) {
+      if (entry.key == name || baseName(entry.key) == wanted) {
+        return ' والرفع اترفض قبل كده: ${entry.value}';
+      }
+    }
+    return '';
+  }
+
+  /// The reminder a video needs when nothing was refused here: the screen
+  /// plays H.264 only, so a phone video is the usual reason it never arrives.
+  String _videoHint(String name) {
+    if (kindFromName(name) != MediaKind.video) return '';
+    return ' ولو الفيديو من موبايل (HEVC أو H.265) لازم يتحوّل H.264 '
+        '‏8 بت بمقاس 1280×720 قبل الإرسال.';
   }
 
   /// Every file the screen holds: the ones a show plays and the ones the
@@ -394,9 +429,11 @@ class MediaStore extends ChangeNotifier {
     return out;
   }
 
-  /// The kind a file name implies, for a file no show has named yet.
+  /// The kind a file name implies, for a file no show has named yet. The send
+  /// stamp comes off first, or a video sent as `IMG_2221.MOV-1797…` would be
+  /// listed as a picture.
   static MediaKind kindFromName(String name) {
-    final lower = name.toLowerCase();
+    final lower = baseName(name).toLowerCase();
     const videoEndings = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi'];
     return videoEndings.any(lower.endsWith) ? MediaKind.video : MediaKind.image;
   }
@@ -423,8 +460,14 @@ class MediaStore extends ChangeNotifier {
     }
     try {
       await VideoCheck.check(partial, name);
-    } on MediaRejected {
+    } on MediaRejected catch (rejected) {
       await partial.delete();
+      // Kept so a show that names this file afterwards can say why the screen
+      // refused it, instead of only that it is not there.
+      _rejected[name] = rejected.reason;
+      while (_rejected.length > _rejectedKept) {
+        _rejected.remove(_rejected.keys.first);
+      }
       rethrow;
     }
     await partial.rename('${incoming.path}/$name');

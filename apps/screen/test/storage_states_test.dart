@@ -217,6 +217,62 @@ void main() {
     expect(applied.pending, isFalse);
   });
 
+  test('اسم الملف بلاحقة تانية بيتطابق لما يبقى مرشح واحد', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await media.saveUpload(
+        'IMG_2221.MOV-1111111111111111', Stream.value([1, 2, 3]));
+    expect(MediaStore.baseName('IMG_2221.MOV-1111111111111111'),
+        'IMG_2221.MOV');
+
+    final result = await media.apply(const PlaylistManifest(
+      playlistId: 'pl-1',
+      videos: [MediaItem(file: 'IMG_2221.MOV-2222222222222222', kind: MediaKind.video)],
+    ));
+    expect(result.savedFiles, ['IMG_2221.MOV-2222222222222222']);
+    expect(
+        File('${device.path}/KayanTV/media/IMG_2221.MOV-2222222222222222')
+            .existsSync(),
+        isTrue);
+  });
+
+  test('مرشحين بلاحقتين مختلفتين: مفيش تخمين، رفض واضح', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await media.saveUpload('1.jpeg-111111', Stream.value([0xFF, 0xD8, 0xFF, 0xE0]));
+    await media.saveUpload('1.jpeg-222222', Stream.value([0xFF, 0xD8, 0xFF, 0xE1]));
+
+    await expectLater(
+      media.apply(const PlaylistManifest(
+        playlistId: 'pl-1',
+        images: [MediaItem(file: '1.jpeg-333333', kind: MediaKind.image)],
+      )),
+      throwsA(isA<ScreenRejection>()),
+    );
+  });
+
+  test('ملف اترفض وقت الرفع: الرفض بيقول السبب وشرط H.264', () async {
+    mockVolumes([volume(device.path, removable: false)]);
+    final media = MediaStore(DeviceChannel());
+    await media.refresh();
+    await expectLater(
+      media.saveUpload('clip.mkv', Stream.value([1, 2, 3])),
+      throwsA(isA<MediaRejected>()),
+    );
+
+    await expectLater(
+      media.apply(const PlaylistManifest(
+        playlistId: 'pl-1',
+        videos: [MediaItem(file: 'clip.mkv-1797085366746290', kind: MediaKind.video)],
+      )),
+      throwsA(isA<ScreenRejection>()
+          .having((e) => e.fix, 'fix', contains('اترفض'))
+          .having((e) => e.fix, 'fix', contains('H.264'))),
+    );
+  });
+
   test('عرض بينزّل ملف مش من ضمنه مايمسحوش، فالعرض اللي بعده بيلاقيه', () async {
     mockVolumes([volume(device.path, removable: false)]);
     final media = MediaStore(DeviceChannel());
