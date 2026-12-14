@@ -372,6 +372,7 @@ class _ScreenPageState extends State<ScreenPage> {
       videos: videos,
       nowVideo: nowIndex < 0 ? 0 : nowIndex,
       videoProgress: playback.progress,
+      videoProgressTick: playback.progressTick,
       slots: slotViews,
       arrangement: layout.arrangement,
       gap: layout.gap,

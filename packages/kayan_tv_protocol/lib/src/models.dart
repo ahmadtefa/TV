@@ -1660,6 +1660,7 @@ class PushResult {
     this.savedFiles = const [],
     this.deletedFiles = const [],
     this.freeBytes = 0,
+    this.warnings = const [],
   });
 
   final int revision;
@@ -1668,12 +1669,17 @@ class PushResult {
   final List<String> deletedFiles;
   final int freeBytes;
 
+  /// What went through but is worth saying, in Arabic: a clip that is bigger
+  /// than the panel will play and may stutter. Never a refusal.
+  final List<String> warnings;
+
   Map<String, Object?> toJson() => {
         'revision': revision,
         'appliedAt': (appliedAt ?? DateTime.now()).toUtc().toIso8601String(),
         'savedFiles': savedFiles,
         'deletedFiles': deletedFiles,
         'freeBytes': freeBytes,
+        'warnings': warnings,
       };
 
   factory PushResult.fromJson(Map<String, Object?> json) => PushResult(
@@ -1686,6 +1692,8 @@ class PushResult {
             (json['deletedFiles'] as List<Object?>?)?.cast<String>() ??
                 const [],
         freeBytes: (json['freeBytes'] as num?)?.toInt() ?? 0,
+        warnings:
+            (json['warnings'] as List<Object?>?)?.cast<String>() ?? const [],
       );
 }
 

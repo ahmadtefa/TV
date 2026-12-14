@@ -506,6 +506,9 @@ class ScreenService extends ChangeNotifier implements ScreenServerDelegate {
     notifyListeners();
   }
 
+  /// The clip's clock, for the thin bar over the video.
+  ValueListenable<double> get progressTick => playback.progressTick;
+
   /// The playlist the screen is playing now, for the manager's display tab.
   @override
   PlaylistManifest? get savedPlaylist => _settings.manifest;

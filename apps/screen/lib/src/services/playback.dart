@@ -23,6 +23,14 @@ class PlaybackController extends ChangeNotifier {
   bool _suspended = false;
   String _error = '';
 
+  /// Moves with the clip, for the thin bar over the video.
+  ///
+  /// Deliberately not [notifyListeners]: a tick redraws one line instead of
+  /// rebuilding the whole screen. Rebuilding four times a second took the
+  /// processor the software decoder needed and showed up as a stuttering
+  /// picture on the box.
+  final ValueNotifier<double> progressTick = ValueNotifier<double>(0);
+
   PlaylistManifest get manifest => _manifest;
   List<SlotPlayer> get slots => _slots;
   bool get suspended => _suspended;
@@ -191,7 +199,7 @@ class PlaybackController extends ChangeNotifier {
     _slots = next;
     _ticker?.cancel();
     _ticker = Timer.periodic(
-        const Duration(milliseconds: 250), (_) => notifyListeners());
+        const Duration(milliseconds: 250), (_) => progressTick.value = progress);
     for (final slot in _slots) {
       if (_suspended) continue;
       await slot.start();
@@ -230,6 +238,7 @@ class PlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    progressTick.dispose();
     for (final slot in _slots) {
       slot.dispose();
     }

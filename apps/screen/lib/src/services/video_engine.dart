@@ -39,6 +39,28 @@ class EngineVideo {
   /// The engine's name and version, for the line on screen.
   static const String engineName = 'libmpv (media_kit 1.2.6)';
 
+  /// What mpv is told before a file is opened. Software decoding stays: the
+  /// box's own decoder refused a plain H.264 MP4, so the processor does the
+  /// work and the settings are the ones that keep it alive on four weak cores.
+  ///
+  /// `framedrop=decoder` drops a frame the decoder is too slow for instead of
+  /// letting the picture fall behind and jump; `vd-lavc-threads=2` leaves a
+  /// core to the interface; `vd-lavc-fast` and `skiploopfilter=all` take the
+  /// cheapest decode path; the two scalers stay bilinear and interpolation is
+  /// off; and a file that is already on the card is not cached again.
+  static const Map<String, String> lowPowerTuning = {
+    'hwdec': 'no',
+    'scale': 'bilinear',
+    'dscale': 'bilinear',
+    'correct-downscaling': 'no',
+    'interpolation': 'no',
+    'framedrop': 'decoder',
+    'vd-lavc-threads': '2',
+    'vd-lavc-fast': 'yes',
+    'vd-lavc-skiploopfilter': 'all',
+    'cache': 'no',
+  };
+
   /// The manager's mute switch, for the whole screen: a new clip opens muted
   /// and every clip already open follows it, so the setting outlives a clip
   /// change without anyone re-sending it.
@@ -76,13 +98,9 @@ class EngineVideo {
     video._native = native is NativePlayer ? native : null;
     _open.add(video);
     if (native is NativePlayer) {
-      // Software decoding, always: this is the whole point of the engine.
-      await native.setProperty('hwdec', 'no');
-      // A weak CPU: the cheapest scaler mpv has, and no frame interpolation.
-      await native.setProperty('scale', 'bilinear');
-      await native.setProperty('dscale', 'bilinear');
-      await native.setProperty('correct-downscaling', 'no');
-      await native.setProperty('interpolation', 'no');
+      for (final entry in lowPowerTuning.entries) {
+        await native.setProperty(entry.key, entry.value);
+      }
     }
     await video._applyMute();
     if (loop) await player.setPlaylistMode(PlaylistMode.loop);

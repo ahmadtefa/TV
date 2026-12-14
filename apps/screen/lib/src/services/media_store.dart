@@ -258,6 +258,16 @@ class MediaStore extends ChangeNotifier {
   static const String noStorageReason =
       'مفيش مكان تخزين الشاشة قادرة تكتب عليه';
 
+  /// The panel is 1280×720. A bigger clip is played and may stutter, so the
+  /// manager is told its real size instead of the screen refusing it.
+  static String? oversizeWarning(String file, int? width, int? height) {
+    if (width == null || height == null) return null;
+    if (width <= 0 || height <= 0) return null;
+    if (width * height <= 1280 * 720) return null;
+    return 'الفيديو $file مقاسه $width×$height وممكن يتقطع على الشاشة. '
+        'المقاس اللي بيشتغل بسلاسة 1280×720.';
+  }
+
   /// How long an upload the show did not name is kept in `incoming/` before it
   /// is cleared away. Long enough for a manager that edits the playlist after
   /// sending, short enough that a forgotten upload does not sit on the drive
@@ -539,6 +549,7 @@ class MediaStore extends ChangeNotifier {
         manifest.allItems.map((item) => cleanName(item.file)).toSet();
     final saved = <String>[];
     final deleted = <String>[];
+    final warnings = <String>[];
 
     for (final item in manifest.allItems) {
       // The name the file is stored under, with the invisible characters the
@@ -555,6 +566,11 @@ class MediaStore extends ChangeNotifier {
       }
       if (await source.exists()) {
         await VideoCheck.check(source, file);
+        // A clip bigger than the panel plays and may stutter. Said, never
+        // refused: the person sending it decides.
+        final info = await VideoCheck.read(source);
+        final warning = oversizeWarning(file, info?.width, info?.height);
+        if (warning != null) warnings.add(warning);
         if (await target.exists()) await target.delete();
         try {
           await source.rename(target.path);
@@ -604,6 +620,7 @@ class MediaStore extends ChangeNotifier {
       savedFiles: saved,
       deletedFiles: deleted,
       freeBytes: _freeBytes,
+      warnings: warnings,
     );
   }
 }

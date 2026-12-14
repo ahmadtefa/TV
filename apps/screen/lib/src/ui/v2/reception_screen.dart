@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -547,7 +548,12 @@ class _VideosPanel extends StatelessWidget {
     ];
 
     final player =
-        _Player(title: now, progress: view.videoProgress, child: surface);
+        _Player(
+          title: now,
+          progress: view.videoProgress,
+          progressTick: view.videoProgressTick,
+          child: surface,
+        );
     final nextList = _NextList(items: next);
 
     return _PanelFrame(
@@ -574,10 +580,19 @@ class _VideosPanel extends StatelessWidget {
 }
 
 class _Player extends StatelessWidget {
-  const _Player({required this.title, required this.progress, this.child});
+  const _Player({
+    required this.title,
+    required this.progress,
+    this.progressTick,
+    this.child,
+  });
 
   final String title;
   final double progress;
+
+  /// The clip's own clock, when there is one. The bar follows it without the
+  /// screen being rebuilt.
+  final ValueListenable<double>? progressTick;
 
   /// The real video surface when the app plays one; the golden tests leave it
   /// empty and the title stands alone.
@@ -606,24 +621,48 @@ class _Player extends StatelessWidget {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: Column(
-                  children: [
-                    Container(
-                      height: 6,
-                      color: const Color(0x33FFFFFF),
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerRight,
-                        widthFactor: progress.clamp(0.0, 1.0),
-                        child: Container(color: KayanDesign.panel),
-                      ),
-                    ),
-                  ],
+                child: _ProgressLine(
+                  value: progress,
+                  tick: progressTick,
                 ),
               ),
             ],
           ),
         ),
       );
+}
+
+/// The thin line under the video. It listens to the clip's clock itself, so
+/// the four ticks a second that move it do not touch the rest of the screen.
+class _ProgressLine extends StatelessWidget {
+  const _ProgressLine({required this.value, this.tick});
+
+  final double value;
+  final ValueListenable<double>? tick;
+
+  Widget _line(double progress) => Column(
+        children: [
+          Container(
+            height: 6,
+            color: const Color(0x33FFFFFF),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerRight,
+              widthFactor: progress.clamp(0.0, 1.0),
+              child: Container(color: KayanDesign.panel),
+            ),
+          ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final listenable = tick;
+    if (listenable == null) return _line(value);
+    return ValueListenableBuilder<double>(
+      valueListenable: listenable,
+      builder: (context, progress, _) => _line(progress),
+    );
+  }
 }
 
 class _NextList extends StatelessWidget {

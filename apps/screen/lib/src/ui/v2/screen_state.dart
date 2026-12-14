@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:kayan_tv_protocol/kayan_tv_protocol.dart';
 import 'video_diagnostic.dart';
@@ -83,6 +84,7 @@ class ScreenView {
     this.videos = demoVideos,
     this.nowVideo = 0,
     this.videoProgress = 0.42,
+    this.videoProgressTick,
     this.tickerEnabled = true,
     this.tickerText = demoTicker,
     this.tickerLeftToRight = false,
@@ -155,6 +157,10 @@ class ScreenView {
   final List<VideoCard> videos;
   final int nowVideo;
   final double videoProgress;
+
+  /// The bar over the video follows this on its own, so a tick of the clip's
+  /// clock redraws one line instead of rebuilding the screen.
+  final ValueListenable<double>? videoProgressTick;
   final bool tickerEnabled;
   final String tickerText;
 
@@ -333,6 +339,7 @@ class ScreenView {
         videos: videos ?? this.videos,
         nowVideo: nowVideo,
         videoProgress: videoProgress,
+        videoProgressTick: videoProgressTick,
         tickerEnabled: tickerEnabled ?? this.tickerEnabled,
         tickerText: tickerText ?? this.tickerText,
         tickerLeftToRight: tickerLeftToRight ?? this.tickerLeftToRight,
